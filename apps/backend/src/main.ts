@@ -27,8 +27,8 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
 
   const port = Number(process.env.PORT) || 3001;
-  await app.listen(port);
-  logger.log(`Serviço Notivotombe NestJS operando em http://localhost:${port}/api`);
+  await app.listen(port, '0.0.0.0');
+  logger.log(`Serviço Notivotombe NestJS operando em http://0.0.0.0:${port}/api`);
 }
 
 bootstrap();
