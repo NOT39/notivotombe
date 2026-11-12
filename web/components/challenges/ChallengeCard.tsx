@@ -16,6 +16,7 @@ import {
   Clock,
   Sparkles,
   Trash2,
+  Shield,
 } from 'lucide-react';
 
 interface ChallengeCardProps {
@@ -350,10 +351,13 @@ export function ChallengeCard({
 
         {/* Caso FE-09: Administrador ou Moderador visualizando provação (bloqueados de participar) */}
         {!canContest && !isCompleted && (
-          <div className="w-full bg-void/70 text-center text-xs text-bone-muted/70 border border-intention-deep/40 py-2.5 px-3 uppercase tracking-wider rounded-xl font-mono">
-            {currentUserRole === 'admin'
-              ? 'Visualização de Administrador'
-              : 'Visualização de Moderador'}
+          <div className="w-full bg-void/80 text-center text-xs text-bone-muted/80 border border-intention-deep/50 py-2.5 px-3 uppercase tracking-wider rounded-xl font-mono flex items-center justify-center gap-2">
+            <Shield className="w-3.5 h-3.5 text-intention-flesh" />
+            <span>
+              {currentUserRole === 'admin'
+                ? 'Visualização de Administrador'
+                : 'Visualização de Moderador (Somente Avaliação)'}
+            </span>
           </div>
         )}
 

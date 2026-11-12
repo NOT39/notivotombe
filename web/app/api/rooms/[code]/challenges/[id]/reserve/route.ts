@@ -65,9 +65,26 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       }
 
       // Regra FE-09: Apenas jogadores podem reservar ou disputar provações
-      if (session.role !== 'player') {
+      // Consulta papel real no banco para garantir que moderadores e administradores nunca disputem desafios
+      const userRes = await client.query(
+        `SELECT role, status FROM room_users WHERE id = $1 AND room_id = $2`,
+        [session.userId, room.id],
+      );
+
+      if (userRes.rows.length === 0) {
         return NextResponse.json(
-          { error: 'Apenas jogadores podem reservar ou disputar provações.' },
+          { error: 'Membro não encontrado nesta câmara ritual.' },
+          { status: 403 },
+        );
+      }
+
+      const liveRole = userRes.rows[0].role;
+      if (liveRole !== 'player') {
+        return NextResponse.json(
+          {
+            error:
+              'Apenas iniciados (jogadores) podem reservar ou disputar provações. Moderadores e Mestres atuam exclusivamente na regência e avaliação.',
+          },
           { status: 403 },
         );
       }
@@ -306,8 +323,14 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
         );
       }
 
+      const userRes = await client.query(
+        `SELECT role FROM room_users WHERE id = $1 AND room_id = $2`,
+        [session.userId, room.id],
+      );
+      const isRoomAdmin = userRes.rows[0]?.role === 'admin';
+
       const lockOwner = lockRes.rows[0].user_id;
-      if (session.role !== 'admin' && lockOwner !== session.userId) {
+      if (!isRoomAdmin && lockOwner !== session.userId) {
         await client.query('ROLLBACK');
         return NextResponse.json(
           {

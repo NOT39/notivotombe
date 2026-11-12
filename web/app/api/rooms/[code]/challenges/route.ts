@@ -77,33 +77,42 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       let myApprovedSubmissions: any[] = [];
 
       if (session?.userId && session.roomId === room.id) {
-        const pendingRes = await client.query(
-          `SELECT challenge_id FROM submissions WHERE user_id = $1 AND room_id = $2 AND status = 'pending' LIMIT 1`,
+        const userRoleRes = await client.query(
+          `SELECT role FROM room_users WHERE id = $1 AND room_id = $2`,
           [session.userId, room.id],
         );
-        if (pendingRes.rows.length > 0) {
-          userStatus.hasPendingSubmission = true;
-          userStatus.pendingChallengeId = pendingRes.rows[0].challenge_id;
-        }
+        const liveRole = userRoleRes.rows[0]?.role;
 
-        const lockRes = await client.query(
-          `SELECT challenge_id FROM challenge_locks WHERE user_id = $1 AND room_id = $2 LIMIT 1`,
-          [session.userId, room.id],
-        );
-        if (lockRes.rows.length > 0) {
-          userStatus.activeLockedChallengeId = lockRes.rows[0].challenge_id;
-        }
+        // Apenas jogadores normais acumulam status de provação, travas atômicas e recompensas
+        if (liveRole === 'player') {
+          const pendingRes = await client.query(
+            `SELECT challenge_id FROM submissions WHERE user_id = $1 AND room_id = $2 AND status = 'pending' LIMIT 1`,
+            [session.userId, room.id],
+          );
+          if (pendingRes.rows.length > 0) {
+            userStatus.hasPendingSubmission = true;
+            userStatus.pendingChallengeId = pendingRes.rows[0].challenge_id;
+          }
 
-        const approvedRes = await client.query(
-          `SELECT s.id, s.challenge_id, s.proof_type, s.created_at,
-                  c.title AS challenge_title, c.reward AS reward_decree
-             FROM submissions s
-             JOIN challenges c ON c.id = s.challenge_id
-            WHERE s.user_id = $1 AND s.room_id = $2 AND s.status = 'approved'
-            ORDER BY s.updated_at DESC`,
-          [session.userId, room.id],
-        );
-        myApprovedSubmissions = approvedRes.rows;
+          const lockRes = await client.query(
+            `SELECT challenge_id FROM challenge_locks WHERE user_id = $1 AND room_id = $2 LIMIT 1`,
+            [session.userId, room.id],
+          );
+          if (lockRes.rows.length > 0) {
+            userStatus.activeLockedChallengeId = lockRes.rows[0].challenge_id;
+          }
+
+          const approvedRes = await client.query(
+            `SELECT s.id, s.challenge_id, s.proof_type, s.created_at,
+                    c.title AS challenge_title, c.reward AS reward_decree
+               FROM submissions s
+               JOIN challenges c ON c.id = s.challenge_id
+              WHERE s.user_id = $1 AND s.room_id = $2 AND s.status = 'approved'
+              ORDER BY s.updated_at DESC`,
+            [session.userId, room.id],
+          );
+          myApprovedSubmissions = approvedRes.rows;
+        }
       }
 
       return NextResponse.json({ challenges: rows, userStatus, myApprovedSubmissions });
@@ -118,7 +127,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
 export async function POST(req: NextRequest, { params }: RouteParams) {
   try {
-    const session = await getSession();
+    const session = await getSession(req);
     if (!session || session.role !== 'admin') {
       return NextResponse.json(
         { error: 'Apenas o Administrador/Mestre pode decretar novos desafios.' },
@@ -128,14 +137,15 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const roomCode = params.code?.toUpperCase();
     const body = await req.json();
-    const { sectionId, title, description, type, reward } = body;
+    const targetSectionId = body.sectionId || body.section_id;
+    const { title, description, type, reward } = body;
 
     const trimmedTitle = typeof title === 'string' ? title.trim() : '';
     const trimmedDesc = typeof description === 'string' ? description.trim() : '';
     const trimmedReward = typeof reward === 'string' ? reward.trim() : '';
     const challengeType = type === 'collective' ? 'collective' : 'individual';
 
-    if (!sectionId) {
+    if (!targetSectionId) {
       return NextResponse.json(
         { error: 'A seção de destino é obrigatória.' },
         { status: 400 },
@@ -171,7 +181,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       // Valida se a seção existe nesta sala
       const secRes = await client.query(
         `SELECT id FROM sections WHERE id = $1 AND room_id = $2`,
-        [sectionId, room.id],
+        [targetSectionId, room.id],
       );
 
       if (secRes.rows.length === 0) {
@@ -185,7 +195,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         `INSERT INTO challenges (room_id, section_id, title, description, type, reward, status)
          VALUES ($1, $2, $3, $4, $5, $6, 'available')
          RETURNING id, room_id, section_id, title, description, type, reward, status, created_at`,
-        [room.id, sectionId, trimmedTitle, trimmedDesc, challengeType, trimmedReward],
+        [room.id, targetSectionId, trimmedTitle, trimmedDesc, challengeType, trimmedReward],
       );
 
       notifyRealtime(room.id, 'challenge:created', {

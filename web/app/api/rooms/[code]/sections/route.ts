@@ -51,7 +51,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
 export async function POST(req: NextRequest, { params }: RouteParams) {
   try {
-    const session = await getSession();
+    const session = await getSession(req);
     if (!session || session.role !== 'admin') {
       return NextResponse.json(
         { error: 'Apenas o Administrador/Mestre pode consagrar novas seções.' },

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useSocket, PresenceUser } from '@/lib/socket';
@@ -74,7 +74,7 @@ export default function SalaLivePage() {
   const [closureReason, setClosureReason] = useState<string | null>(null);
 
   // Busca dados da sessão autenticada (se existir)
-  useEffect(() => {
+  const fetchAuthMe = useCallback(() => {
     fetch('/api/auth/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -89,8 +89,19 @@ export default function SalaLivePage() {
       .catch(() => {});
   }, []);
 
-  const isAdmin = currentUser?.role === 'admin';
-  const isModerator = currentUser?.role === 'moderator';
+  useEffect(() => {
+    fetchAuthMe();
+  }, [fetchAuthMe]);
+
+  // Papel efetivo em tempo real cruzando a sessão com a lista atual de membros da câmara
+  const effectiveRole: UserRole = useMemo(() => {
+    if (!currentUser) return 'player';
+    const member = roomMembers.find((m) => m.id === currentUser.id);
+    return (member?.role as UserRole) || currentUser.role || 'player';
+  }, [currentUser, roomMembers]);
+
+  const isAdmin = effectiveRole === 'admin';
+  const isModerator = effectiveRole === 'moderator';
   const canModerate = isAdmin || isModerator;
 
   // Busca lista de participantes da câmara
@@ -170,11 +181,12 @@ export default function SalaLivePage() {
 
   // Recarregamento geral de todos os dados da sala
   const refreshAllState = useCallback(() => {
+    fetchAuthMe();
     refreshSections();
     refreshChallenges();
     fetchMembers();
     fetchPendingSubmissions();
-  }, [refreshSections, refreshChallenges, fetchMembers, fetchPendingSubmissions]);
+  }, [fetchAuthMe, refreshSections, refreshChallenges, fetchMembers, fetchPendingSubmissions]);
 
   useEffect(() => {
     refreshAllState();
@@ -343,9 +355,9 @@ export default function SalaLivePage() {
             </span>
             {currentUser && (
               <span className="px-2.5 py-0.5 bg-intention-blood/60 border border-intention-crimson text-[11px] font-bold uppercase text-bone-aged">
-                {currentUser.role === 'admin'
+                {effectiveRole === 'admin'
                   ? 'Mestre / Admin'
-                  : currentUser.role === 'moderator'
+                  : effectiveRole === 'moderator'
                     ? 'Carrasco / Moderador'
                     : 'Iniciado / Jogador'}
               </span>
@@ -410,7 +422,7 @@ export default function SalaLivePage() {
           {canModerate && (
             <SacrificeTablePanel
               roomCode={roomCode}
-              currentUserRole={currentUser?.role}
+              currentUserRole={effectiveRole}
               sections={sections}
               challenges={challenges}
               pendingSubmissions={pendingSubmissions}
@@ -420,7 +432,7 @@ export default function SalaLivePage() {
           )}
 
           {/* 2. RECOMPENSAS LIBERADAS DO JOGADOR (Torn Parchment Manchado de Sangue) */}
-          {currentUser?.role === 'player' && myApprovedSubmissions.length > 0 && (
+          {effectiveRole === 'player' && myApprovedSubmissions.length > 0 && (
             <section className="torn-parchment-blood p-6 space-y-4">
               <div className="flex items-center gap-2.5 border-b border-[#1c0b0b]/30 pb-3">
                 <ScrollText className="w-6 h-6 text-[#7f1d1d]" />
@@ -466,13 +478,17 @@ export default function SalaLivePage() {
           <ChallengeBoard
             roomCode={roomCode}
             currentUserId={currentUser?.id}
-            currentUserRole={currentUser?.role}
+            currentUserRole={effectiveRole}
             sections={sections}
             challenges={challenges}
             userStatus={userStatus}
             onRefresh={refreshAllState}
             isAdmin={isAdmin}
-            onSubmitProofClick={(ch) => setActiveSubmissionChallenge(ch)}
+            onSubmitProofClick={(ch) => {
+              if (effectiveRole === 'player') {
+                setActiveSubmissionChallenge(ch);
+              }
+            }}
             onDeleteChallenge={isAdmin ? handleDeleteChallenge : undefined}
             onViewReward={(ch) => {
               const approvedSub = myApprovedSubmissions.find(

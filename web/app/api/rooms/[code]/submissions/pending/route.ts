@@ -25,13 +25,6 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (session.role !== 'admin' && session.role !== 'moderator') {
-      return NextResponse.json(
-        { error: 'Apenas Administradores e Moderadores podem visualizar a fila de moderação.' },
-        { status: 403 },
-      );
-    }
-
     const roomCode = params.code?.toUpperCase();
     const client = await db.connect();
 
@@ -49,6 +42,27 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       if (session.roomId !== room.id) {
         return NextResponse.json(
           { error: 'Não tens autoridade nesta câmara.' },
+          { status: 403 },
+        );
+      }
+
+      // Validação do papel real no banco de dados (admin ou moderator)
+      const userRes = await client.query(
+        `SELECT role, status FROM room_users WHERE id = $1 AND room_id = $2`,
+        [session.userId, room.id],
+      );
+
+      if (userRes.rows.length === 0) {
+        return NextResponse.json(
+          { error: 'Membro não encontrado nesta câmara.' },
+          { status: 403 },
+        );
+      }
+
+      const liveRole = userRes.rows[0].role;
+      if (liveRole !== 'admin' && liveRole !== 'moderator') {
+        return NextResponse.json(
+          { error: 'Apenas Administradores e Moderadores podem visualizar a fila de moderação.' },
           { status: 403 },
         );
       }

@@ -32,13 +32,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (session.role !== 'admin' && session.role !== 'moderator') {
-      return NextResponse.json(
-        { error: 'Apenas Administradores e Moderadores têm autoridade para julgar submissões.' },
-        { status: 403 },
-      );
-    }
-
     const roomCode = params.code?.toUpperCase();
     const submissionId = params.id;
 
@@ -84,6 +77,27 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
       if (new Date(room.expires_at).getTime() < Date.now()) {
         return NextResponse.json({ error: 'Câmara ritual expirada.' }, { status: 410 });
+      }
+
+      // Validação do papel real no banco (admin ou moderator)
+      const userRes = await client.query(
+        `SELECT role, status FROM room_users WHERE id = $1 AND room_id = $2`,
+        [session.userId, room.id],
+      );
+
+      if (userRes.rows.length === 0) {
+        return NextResponse.json(
+          { error: 'Membro não encontrado nesta câmara.' },
+          { status: 403 },
+        );
+      }
+
+      const liveRole = userRes.rows[0].role;
+      if (liveRole !== 'admin' && liveRole !== 'moderator') {
+        return NextResponse.json(
+          { error: 'Apenas Administradores e Moderadores têm autoridade para julgar submissões.' },
+          { status: 403 },
+        );
       }
 
       // 2. Transação atômica de julgamento

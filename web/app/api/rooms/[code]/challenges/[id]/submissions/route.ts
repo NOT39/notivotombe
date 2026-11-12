@@ -155,9 +155,26 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       }
 
       // Regra FE-09: Apenas jogadores podem submeter comprovações de desafios
-      if (session.role !== 'player') {
+      // Consulta papel real no banco para garantir que moderadores e administradores nunca enviem comprovações
+      const userRes = await client.query(
+        `SELECT role, status FROM room_users WHERE id = $1 AND room_id = $2`,
+        [session.userId, room.id],
+      );
+
+      if (userRes.rows.length === 0) {
         return NextResponse.json(
-          { error: 'Apenas jogadores podem submeter comprovações de desafios.' },
+          { error: 'Membro não encontrado nesta câmara ritual.' },
+          { status: 403 },
+        );
+      }
+
+      const liveRole = userRes.rows[0].role;
+      if (liveRole !== 'player') {
+        return NextResponse.json(
+          {
+            error:
+              'Apenas iniciados (jogadores) podem submeter comprovações de provações. Moderadores e Mestres atuam exclusivamente na avaliação.',
+          },
           { status: 403 },
         );
       }

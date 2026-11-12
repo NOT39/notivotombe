@@ -14,7 +14,7 @@ interface RouteParams {
 
 export async function PATCH(req: NextRequest, { params }: RouteParams) {
   try {
-    const session = await getSession();
+    const session = await getSession(req);
     if (!session || session.role !== 'admin') {
       return NextResponse.json(
         { error: 'Apenas o Administrador/Mestre pode alterar papéis ou promover moderadores.' },
@@ -67,6 +67,28 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
         return NextResponse.json(
           { error: 'Usuário não encontrado na câmara ou não elegível para alteração.' },
           { status: 404 },
+        );
+      }
+
+      // Se promovido a moderador, revoga quaisquer travas atômicas ou submissões de jogador ativas
+      if (role === 'moderator') {
+        const locksRes = await client.query(
+          `DELETE FROM challenge_locks WHERE user_id = $1 AND room_id = $2 RETURNING challenge_id`,
+          [targetUserId, room.id],
+        );
+        for (const lock of locksRes.rows) {
+          await client.query(
+            `UPDATE challenges SET status = 'available' WHERE id = $1 AND status = 'locked'`,
+            [lock.challenge_id],
+          );
+        }
+
+        await client.query(
+          `UPDATE submissions
+              SET status = 'rejected',
+                  rejection_reason = 'Promovido a Moderador/Carrasco - não participa de provações'
+            WHERE user_id = $1 AND room_id = $2 AND status = 'pending'`,
+          [targetUserId, room.id],
         );
       }
 
