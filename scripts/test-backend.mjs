@@ -21,16 +21,16 @@ async function runBackendScaffoldTests() {
   console.log('[Test BE-13] Iniciando testes do scaffolding NestJS e DatabaseModule...');
 
   // 1. Validar artefatos de compilação
-  console.log('[Test BE-13] 1. Validando artefatos compilados em backend/dist...');
-  const distMain = resolve(process.cwd(), 'backend', 'dist', 'main.js');
+  console.log('[Test BE-13] 1. Validando artefatos compilados em apps/backend/dist...');
+  const distMain = resolve(process.cwd(), 'apps', 'backend', 'dist', 'main.js');
   assert.ok(
     existsSync(distMain),
-    'Arquivo backend/dist/main.js deve existir após compilação',
+    'Arquivo apps/backend/dist/main.js deve existir após compilação',
   );
 
   // 2. Iniciar processo do backend NestJS com porta e banco de teste
   console.log('[Test BE-13] 2. Subindo instância do backend NestJS na porta de teste...');
-  const backendProcess = spawn('node', ['backend/dist/main.js'], {
+  const backendProcess = spawn('node', ['apps/backend/dist/main.js'], {
     env: {
       ...process.env,
       PORT: String(testPort),

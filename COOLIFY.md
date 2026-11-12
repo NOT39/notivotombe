@@ -8,14 +8,15 @@ Este guia documenta o procedimento completo e padronizado para implantar o **Not
 
 O deploy é composto pelos seguintes containers na mesma rede interna (`notivotombe-net`):
 
-1. **`web` (Next.js 14):**
+1. **`web` (Next.js 14 — `apps/web`):**
    - Roda como usuário sem privilégios (`node`).
    - Escuta na porta interna `3000`.
    - Traefik roteia o tráfego HTTP padrão (`Host: seu-dominio.com`) para este serviço.
    - Aplica migrações idempotentes no startup (`scripts/migrate.mjs`).
 
-2. **`backend` (NestJS 12):**
+2. **`backend` (NestJS 12 — `apps/backend`):**
    - Roda como usuário sem privilégios (`node`).
+   - Contexto de build em `./apps/backend`.
    - Escuta na porta interna `3001`.
    - Traefik roteia tráfego com `PathPrefix(/api)` e `PathPrefix(/socket.io)` com prioridade elevada (`priority=100`) diretamente para o backend.
    - Persiste fotos e vídeos de desafios no volume Docker nomeado `media`.

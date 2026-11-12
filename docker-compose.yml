@@ -21,7 +21,7 @@ services:
 
   backend:
     build:
-      context: ./backend
+      context: ./apps/backend
       dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
@@ -81,7 +81,7 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
     volumes:
       - media:${MEDIA_DIR:-/data/media}
-    command: ["sh", "-c", "node scripts/migrate.mjs && npm --workspace=web run start"]
+    command: ["sh", "-c", "node scripts/migrate.mjs && npm --workspace=apps/web run start"]
     expose:
       - "3000"
     ports:

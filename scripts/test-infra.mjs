@@ -22,7 +22,7 @@ async function runInfraTests() {
   const gitignorePath = join(rootDir, '.gitignore');
   const coolifyMdPath = join(rootDir, 'COOLIFY.md');
   const rootDockerfilePath = join(rootDir, 'Dockerfile');
-  const backendDockerfilePath = join(rootDir, 'backend', 'Dockerfile');
+  const backendDockerfilePath = join(rootDir, 'apps', 'backend', 'Dockerfile');
 
   // 1. Auditoria do docker-compose.yml
   console.log('[Test DEVOPS-01] 1. Validando topologia e serviços no docker-compose.yml...');
@@ -47,6 +47,10 @@ async function runInfraTests() {
 
   // 2. Auditoria do serviço backend (NestJS)
   console.log('[Test DEVOPS-01] 2. Validando conformidade do serviço backend (NestJS)...');
+  assert.ok(
+    composeContent.includes('./apps/backend'),
+    'Serviço backend deve apontar contexto de build para ./apps/backend',
+  );
   assert.ok(
     composeContent.includes('media:${MEDIA_DIR:-/data/media}'),
     'Serviço backend deve montar o volume persistente media',
@@ -146,7 +150,7 @@ async function runInfraTests() {
   // 6. Auditoria de Hardening nos Dockerfiles
   console.log('[Test DEVOPS-01] 6. Validando execução não-root (node) nos Dockerfiles...');
   assert.ok(existsSync(rootDockerfilePath), 'Dockerfile raiz deve existir');
-  assert.ok(existsSync(backendDockerfilePath), 'backend/Dockerfile deve existir');
+  assert.ok(existsSync(backendDockerfilePath), 'apps/backend/Dockerfile deve existir');
 
   const rootDocker = readFileSync(rootDockerfilePath, 'utf8');
   const backendDocker = readFileSync(backendDockerfilePath, 'utf8');

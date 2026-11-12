@@ -58,7 +58,7 @@ async function runSubmissionsMediaNestJSTests() {
 
   // 1. Iniciar processo do backend NestJS
   console.log('[Test BE-16] 1. Subindo instância do backend NestJS na porta 33336...');
-  const backendProcess = spawn('node', ['backend/dist/main.js'], {
+  const backendProcess = spawn('node', ['apps/backend/dist/main.js'], {
     env: {
       ...process.env,
       PORT: String(testPort),
