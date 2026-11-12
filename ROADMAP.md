@@ -57,4 +57,4 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 - [x] **BE-16**: Módulo de Submissões, Upload de Mídia e Julgamento (`SubmissionsModule`, `MediaModule`) com validação de magic bytes, limites de 5MB/50MB e regras de rejeição/bloqueio.
 - [x] **BE-17**: Gateway Realtime WebSocket e Expurgo Agendado (`TombeGateway`, `PurgeScheduler`) integrados ao NestJS com isolamento de salas e rotina de 24h.
 - [x] **FE-13**: Integração do Frontend Next.js (`web/`) com o novo backend NestJS (variáveis de ambiente, rewrites e cliente Socket.IO) e limpeza de rotas legadas.
-- [ ] **DEVOPS-01**: Hardening e padronização do `docker-compose.yml` para deploy nativo no Coolify (Traefik, labels, volumes de mídia e healthchecks).
+- [x] **DEVOPS-01**: Hardening e padronização do `docker-compose.yml` para deploy nativo no Coolify (Traefik, labels, volumes de mídia e healthchecks).
