@@ -239,30 +239,67 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         );
       }
 
-      // Se for desafio individual, valida ou assegura a posse da trava atômica (D-02)
+      // Se for desafio individual, valida ou assegura a posse da trava atômica (BE-12 / D-02)
       if (challenge.type === 'individual') {
         const lockRes = await client.query(
           `SELECT user_id FROM challenge_locks WHERE challenge_id = $1 FOR UPDATE`,
           [challengeId],
         );
 
-        if (lockRes.rows.length === 0) {
-          // Trava atômica obtida no momento da submissão
-          await client.query(
-            `INSERT INTO challenge_locks (challenge_id, user_id, room_id, locked_at)
-             VALUES ($1, $2, $3, NOW())`,
-            [challengeId, session.userId, room.id],
+        const pendingOtherRes = await client.query(
+          `SELECT user_id FROM submissions
+            WHERE challenge_id = $1 AND status = 'pending' AND user_id != $2 FOR UPDATE`,
+          [challengeId, session.userId],
+        );
+
+        const isLockedByOther =
+          lockRes.rows.length > 0 && lockRes.rows[0].user_id !== session.userId;
+        const hasPendingOther = pendingOtherRes.rows.length > 0;
+
+        if (isLockedByOther || hasPendingOther) {
+          await client.query('ROLLBACK');
+          return NextResponse.json(
+            {
+              error:
+                'Este desafio individual já possui uma comprovação em análise por outro iniciado.',
+            },
+            { status: 409 },
           );
+        }
+
+        try {
+          if (lockRes.rows.length === 0) {
+            // Trava atômica obtida no momento da submissão
+            await client.query(
+              `INSERT INTO challenge_locks (challenge_id, user_id, room_id, locked_at)
+               VALUES ($1, $2, $3, NOW())`,
+              [challengeId, session.userId, room.id],
+            );
+          } else {
+            // O próprio usuário já detinha o lock: atualiza timestamp
+            await client.query(
+              `UPDATE challenge_locks SET locked_at = NOW()
+                WHERE challenge_id = $1 AND user_id = $2`,
+              [challengeId, session.userId],
+            );
+          }
+
           await client.query(
             `UPDATE challenges SET status = 'locked' WHERE id = $1`,
             [challengeId],
           );
-        } else if (lockRes.rows[0].user_id !== session.userId) {
+        } catch (err: any) {
           await client.query('ROLLBACK');
-          return NextResponse.json(
-            { error: 'Desafio já reservado por outro jogador.' },
-            { status: 409 },
-          );
+          if (err.code === '23505') {
+            return NextResponse.json(
+              {
+                error:
+                  'Este desafio individual já possui uma comprovação em análise por outro iniciado.',
+              },
+              { status: 409 },
+            );
+          }
+          throw err;
         }
       }
 
@@ -288,6 +325,15 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         submissionId: insertSubRes.rows[0].id,
         userId: session.userId,
       }).catch(() => {});
+
+      if (challenge.type === 'individual') {
+        notifyRealtime(room.id, 'challenge:updated', {
+          challengeId,
+          status: 'locked',
+          action: 'locked_by_submission',
+          userId: session.userId,
+        }).catch(() => {});
+      }
 
       return NextResponse.json(
         {
