@@ -193,16 +193,16 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           [session.userId, trimmedReason, submission.id],
         );
 
-        // Remove a trava de reserva para que outros participantes possam tentar o desafio (D-02)
+        // Remove a trava de reserva para que outros participantes possam tentar o desafio (BE-12 / D-02)
         await client.query(
           `DELETE FROM challenge_locks WHERE challenge_id = $1`,
           [challenge.id],
         );
 
-        // Se for desafio individual que estava trancado, retorna status para 'available'
+        // Se for desafio individual, retorna incondicionalmente para 'available' liberando a câmara
         if (challenge.type === 'individual') {
           await client.query(
-            `UPDATE challenges SET status = 'available' WHERE id = $1 AND status = 'locked'`,
+            `UPDATE challenges SET status = 'available' WHERE id = $1`,
             [challenge.id],
           );
         }
@@ -223,6 +223,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           action: 'reject',
           status: 'rejected',
         }).catch(() => {});
+
+        if (challenge.type === 'individual') {
+          notifyRealtime(room.id, 'challenge:updated', {
+            challengeId: challenge.id,
+            status: 'available',
+            action: 'released',
+          }).catch(() => {});
+        }
 
         return NextResponse.json({
           message:
