@@ -56,6 +56,13 @@ export interface ChallengeLock {
   locked_at: Date;
 }
 
+export interface ChallengeRejection {
+  challenge_id: string;
+  user_id: string;
+  room_id: string;
+  rejected_at: Date;
+}
+
 export interface Submission {
   id: string;
   room_id: string;
