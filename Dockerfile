@@ -3,9 +3,10 @@ WORKDIR /app
 RUN apk add --no-cache python3 make g++ libc6-compat
 
 FROM base AS deps
+ENV NODE_ENV=development
 COPY package.json package-lock.json* ./
 COPY apps/web/package.json ./apps/web/
-RUN npm install
+RUN npm install --include=dev
 
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules

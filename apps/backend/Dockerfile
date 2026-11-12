@@ -7,6 +7,9 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# Força NODE_ENV como development no build para garantir que compiladores (tsc) sejam instalados
+ENV NODE_ENV=development
+
 # Instala ferramentas necessárias para dependências nativas se houver
 RUN apk add --no-cache python3 make g++
 
@@ -14,7 +17,7 @@ RUN apk add --no-cache python3 make g++
 COPY package*.json tsconfig.json ./
 
 # Instala dependências (incluindo devDependencies necessárias para compilação)
-RUN npm install
+RUN npm install --include=dev
 
 # Copia código fonte
 COPY src ./src
