@@ -49,6 +49,17 @@ export interface Challenge {
   created_at: Date;
 }
 
+export interface ChallengeWithDetails extends Challenge {
+  section_title?: string;
+  locked_by_user_id?: string | null;
+  is_rejected?: boolean;
+}
+
+export interface UserChallengeStatus {
+  hasPendingSubmission: boolean;
+  activeLockedChallengeId: string | null;
+}
+
 export interface ChallengeLock {
   challenge_id: string;
   user_id: string;

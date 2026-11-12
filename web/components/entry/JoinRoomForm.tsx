@@ -38,8 +38,8 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
   const [serverError, setServerError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (defaultCode && !roomCode) {
-      setRoomCode(defaultCode);
+    if (defaultCode) {
+      setRoomCode((prev) => (prev ? prev : defaultCode));
     }
   }, [defaultCode]);
 

@@ -15,6 +15,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const roomCode = params.code?.toUpperCase();
     const { searchParams } = new URL(req.url);
     const sectionId = searchParams.get('sectionId');
+    const session = await getSession(req);
 
     const client = await db.connect();
     try {
@@ -36,23 +37,60 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         SELECT c.id, c.room_id, c.section_id, c.title, c.description, c.type, c.reward, c.status, c.created_at,
                s.title AS section_title,
                l.user_id AS locked_by_user_id
-          FROM challenges c
-          JOIN sections s ON s.id = c.section_id
-     LEFT JOIN challenge_locks l ON l.challenge_id = c.id
-         WHERE c.room_id = $1
       `;
       const queryParams: any[] = [room.id];
 
+      if (session?.userId) {
+        queryParams.push(session.userId);
+        query += `, (r.user_id IS NOT NULL) AS is_rejected
+          FROM challenges c
+          JOIN sections s ON s.id = c.section_id
+     LEFT JOIN challenge_locks l ON l.challenge_id = c.id
+     LEFT JOIN challenge_rejections r ON r.challenge_id = c.id AND r.user_id = $${queryParams.length}
+        `;
+      } else {
+        query += `, FALSE AS is_rejected
+          FROM challenges c
+          JOIN sections s ON s.id = c.section_id
+     LEFT JOIN challenge_locks l ON l.challenge_id = c.id
+        `;
+      }
+
+      query += ` WHERE c.room_id = $1`;
+
       if (sectionId) {
-        query += ` AND c.section_id = $2`;
         queryParams.push(sectionId);
+        query += ` AND c.section_id = $${queryParams.length}`;
       }
 
       query += ` ORDER BY s.order_index ASC, c.created_at ASC`;
 
       const { rows } = await client.query(query, queryParams);
 
-      return NextResponse.json({ challenges: rows });
+      const userStatus = {
+        hasPendingSubmission: false,
+        activeLockedChallengeId: null as string | null,
+      };
+
+      if (session?.userId && session.roomId === room.id) {
+        const pendingRes = await client.query(
+          `SELECT challenge_id FROM submissions WHERE user_id = $1 AND room_id = $2 AND status = 'pending' LIMIT 1`,
+          [session.userId, room.id],
+        );
+        if (pendingRes.rows.length > 0) {
+          userStatus.hasPendingSubmission = true;
+        }
+
+        const lockRes = await client.query(
+          `SELECT challenge_id FROM challenge_locks WHERE user_id = $1 AND room_id = $2 LIMIT 1`,
+          [session.userId, room.id],
+        );
+        if (lockRes.rows.length > 0) {
+          userStatus.activeLockedChallengeId = lockRes.rows[0].challenge_id;
+        }
+      }
+
+      return NextResponse.json({ challenges: rows, userStatus });
     } finally {
       client.release();
     }
