@@ -1,0 +1,66 @@
+'use client';
+
+import React from 'react';
+import { Crown, Sparkles, Shield, Layers } from 'lucide-react';
+
+interface AdminToolbarProps {
+  onOpenCreateSection: () => void;
+  onOpenCreateChallenge: () => void;
+  onOpenManagePlayers: () => void;
+  className?: string;
+}
+
+export const AdminToolbar: React.FC<AdminToolbarProps> = ({
+  onOpenCreateSection,
+  onOpenCreateChallenge,
+  onOpenManagePlayers,
+  className = '',
+}) => {
+  return (
+    <div
+      className={`card-ritual p-3.5 border-ritual-crimson/40 bg-gradient-to-r from-ritual-crimson/15 via-surface to-surface-elevated space-y-2.5 ${className}`}
+    >
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ritual-flame">
+          <Crown className="w-4 h-4" />
+          <span>Painel do Mestre da Câmara</span>
+        </div>
+        <span className="text-[10px] text-gray-400 bg-void/60 px-2 py-0.5 rounded border border-surface-border">
+          Modo Anfitrião
+        </span>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={onOpenCreateSection}
+          className="btn-secondary py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate"
+          title="Consagrar uma nova seção no mural"
+        >
+          <Layers className="w-3.5 h-3.5 text-ritual-flame shrink-0" />
+          <span className="truncate">+ Seção</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenCreateChallenge}
+          className="btn-secondary py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate"
+          title="Decretar um novo desafio ritualístico"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-ritual-amber shrink-0" />
+          <span className="truncate">+ Desafio</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenManagePlayers}
+          className="btn-secondary py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate"
+          title="Promover participantes a moderadores"
+        >
+          <Shield className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span className="truncate">Conselho</span>
+        </button>
+      </div>
+    </div>
+  );
+};
