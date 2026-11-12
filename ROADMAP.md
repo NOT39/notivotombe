@@ -42,3 +42,19 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 - [x] **BE-09**: Worker de expurgo (`scripts/expire.mjs`) para limpeza de salas e mídias órfãs após inatividade de 24h (D-06).
 - [x] **FE-08**: Tela de Encerramento da Sala e Polimento Final de UX Mobile.
 - [x] **BE-10**: Configuração final do Caddyfile, limites de payload (55MB) e auditoria de segurança self-host.
+- [x] **BE-11**: Broadcast em tempo real de eventos de estado da câmara via Socket.IO (`room:state_change` -> `room:state_update`).
+- [x] **FE-09**: Bloqueio de participação em desafios para Mestre e Moderador (`canContest` restrito a `player`).
+- [x] **FE-10**: Layout 1:1 dual-column com `SacrificeTablePanel` in-page e formulário colapsável inline.
+- [x] **BE-12**: Trava atômica direta na submissão de desafios individuais e desativação de reserva prévia isolada.
+- [x] **FE-12**: Unificação de modal único de comprovação, prévia de mídia instantânea e fluxo direto de realização.
+
+---
+
+### Fase 7: Migração para NestJS e Ambiente Coolify (Deploy Nativo Traefik)
+- [ ] **BE-13**: Scaffolding do serviço NestJS (`backend/`), Dockerfile, integração com PostgreSQL 16 existente e configuração no Docker Compose.
+- [ ] **BE-14**: Módulo de Autenticação, Gestão de Câmaras e Usuários (`AuthModule`, `RoomsModule`, `UsersModule`) com Argon2id, JWT cookies/bearer e `RolesGuard`.
+- [ ] **BE-15**: Módulo de Seções, Desafios e Trava Atômica (`ChallengesModule`) com transações atômicas de concorrência (`FOR UPDATE`) e regras de papéis.
+- [ ] **BE-16**: Módulo de Submissões, Upload de Mídia e Julgamento (`SubmissionsModule`, `MediaModule`) com validação de magic bytes, limites de 5MB/50MB e regras de rejeição/bloqueio.
+- [ ] **BE-17**: Gateway Realtime WebSocket e Expurgo Agendado (`TombeGateway`, `PurgeScheduler`) integrados ao NestJS com isolamento de salas e rotina de 24h.
+- [ ] **FE-13**: Integração do Frontend Next.js (`web/`) com o novo backend NestJS (variáveis de ambiente, rewrites e cliente Socket.IO) e limpeza de rotas legadas.
+- [ ] **DEVOPS-01**: Hardening e padronização do `docker-compose.yml` para deploy nativo no Coolify (Traefik, labels, volumes de mídia e healthchecks).
