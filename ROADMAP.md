@@ -14,8 +14,8 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 ## Backlog Atômico de Tarefas
 
 ### Fase 1: Fundação & Scaffolding
-- [ ] **BE-01**: Scaffolding do projeto backend/monorepo, Docker Compose base (Postgres 16 + redes), configuração de variáveis de ambiente (`.env.example`) e script de healthcheck.
-- [ ] **FE-01**: Scaffolding da aplicação Next.js (Tailwind CSS, TypeScript, estrutura base de diretórios `web/` com layout e theme).
+- [x] **BE-01**: Scaffolding do projeto backend/monorepo, Docker Compose base (Postgres 16 + redes), configuração de variáveis de ambiente (`.env.example`) e script de healthcheck.
+- [x] **FE-01**: Scaffolding da aplicação Next.js (Tailwind CSS, TypeScript, estrutura base de diretórios `web/` com layout e theme).
 
 ### Fase 2: Banco de Dados & Autenticação
 - [ ] **BE-02**: Estrutura do Banco de Dados PostgreSQL (Migrations com Drizzle ou Prisma / pg puro): Tabelas de `rooms`, `users`/`players`, `sections`, `challenges`, `requests`, `media`.
