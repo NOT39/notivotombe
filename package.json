@@ -16,6 +16,7 @@
     "db:migrate": "node scripts/migrate.mjs",
     "test:schema": "node scripts/test-schema.mjs",
     "test:auth": "node scripts/test-auth.mjs",
+    "test:realtime": "node scripts/test-realtime.mjs",
     "expire": "node scripts/expire.mjs"
   },
   "dependencies": {
