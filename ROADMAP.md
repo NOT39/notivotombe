@@ -2,12 +2,12 @@
 
 ## Visão Geral da Arquitetura
 Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões aprovadas D-01 a D-12:
-- **Stack**: Next.js (App Router, Node runtime) + PostgreSQL 16 + Socket.IO (processo realtime isolado) + Caddy (proxy TLS/upload) + Expirer job.
+- **Stack**: Next.js (App Router, Standalone Node runtime) + NestJS v12 (`backend/` com REST API, WebSockets `TombeGateway` e agendador `PurgeScheduler`) + PostgreSQL 16 + Coolify (Traefik reverse proxy nativo).
 - **Monorepo / Estrutura**:
-  - `web/`: Aplicação Next.js (Frontend React + API Route Handlers REST/Uploads).
-  - `realtime/`: Servidor Node.js dedicado com Socket.IO para presença e broadcasts.
-  - `scripts/`: Scripts utilitários e rotina de expurgo cron (`expire.mjs`).
-  - `docker-compose.yml` e `Caddyfile`: Orquestração de contêineres e proxy reverso.
+  - `web/`: Aplicação Next.js (Frontend React, Tailwind CSS e proxy rewrites para o backend).
+  - `backend/`: Serviço modular NestJS v12 (REST endpoints, autenticação Argon2id, módulos de câmaras, usuários, seções, desafios com trava atômica `FOR UPDATE`, upload/streaming de mídia, WebSockets em tempo real e expurgo agendado de 24h).
+  - `docker-compose.yml`: Topologia com 3 serviços essenciais (`db`, `backend`, `web`), volumes persistentes (`pgdata`, `media`) e labels Traefik configuradas para deploy no Coolify.
+  - `scripts/`: Suíte automatizada de testes e migrações do banco de dados.
 
 ---
 
