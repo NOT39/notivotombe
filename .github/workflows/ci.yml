@@ -32,7 +32,7 @@ jobs:
         run: npm ci
 
       - name: Run Next.js lint
-        run: npm --workspace=web run lint
+        run: npm --workspace=apps/web run lint
 
   infra-audit:
     name: Infrastructure Audit
@@ -69,8 +69,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Build NestJS backend
+        run: npm --workspace=apps/backend run build
+
       - name: Build Next.js application
-        run: npm --workspace=web run build
+        run: npm --workspace=apps/web run build
 
   integration-tests:
     name: Integration & Unit Tests
@@ -112,6 +115,9 @@ jobs:
 
       - name: Run database migrations
         run: npm run db:migrate
+
+      - name: Build NestJS backend
+        run: npm --workspace=apps/backend run build
 
       - name: Run full test suite
         run: npm run test:integration
