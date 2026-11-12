@@ -71,3 +71,4 @@ Repositório Oficial: `/home/pye/Projetos/notivotombe`
    - `Infrastructure Audit`
    - `Build Verification`
    - `Integration & Unit Tests`
+4. **Proibição Estrita de Merge Automático:** Nenhum agente deve executar o merge de Pull Requests no GitHub (`gh pr merge` é vedado). O ciclo de automação encerra-se na abertura do PR e validação do CI verde. A aprovação e o merge na branch principal são prerrogativas exclusivas do usuário.
