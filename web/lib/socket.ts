@@ -21,9 +21,8 @@ export function getSocketUrl(): string {
   if (process.env.NEXT_PUBLIC_REALTIME_URL) {
     return process.env.NEXT_PUBLIC_REALTIME_URL;
   }
-  // No ambiente de desenvolvimento local, o container realtime expõe na porta 3001
-  const host = window.location.hostname;
-  return `http://${host}:3001`;
+  // Utiliza a origem do navegador para conexão via reverse proxy (Caddy /socket.io/)
+  return window.location.origin;
 }
 
 export function createSocketClient(token?: string): Socket {

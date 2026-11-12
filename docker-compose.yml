@@ -54,6 +54,8 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
       AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
       PORT: "3001"
+    ports:
+      - "${PORT_REALTIME:-3001}:3001"
     expose:
       - "3001"
 
