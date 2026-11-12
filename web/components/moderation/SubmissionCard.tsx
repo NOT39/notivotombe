@@ -238,29 +238,29 @@ export function SubmissionCard({
 
       {/* Botões Principais de Julgamento */}
       {!showRejectForm && (
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex items-center gap-3 pt-2">
           <button
             type="button"
             onClick={handleApproveClick}
             disabled={isActing || isProcessing}
-            className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-950/40 disabled:opacity-50"
+            className="flex-1 min-h-[44px] py-2.5 px-3 visceral-btn text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             {isActing ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <CheckCircle2 className="w-3.5 h-3.5" />
             )}
-            <span>Aprovar Ritual</span>
+            <span>Consagrar Provação</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowRejectForm(true)}
             disabled={isActing || isProcessing}
-            className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-surface-elevated hover:bg-rose-950/50 text-gray-300 hover:text-rose-200 text-xs font-bold border border-surface-border hover:border-rose-800 transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+            className="flex-1 min-h-[44px] py-2.5 px-3 visceral-btn-secondary text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
-            <XCircle className="w-3.5 h-3.5 text-rose-400" />
-            <span>Reprovar...</span>
+            <XCircle className="w-3.5 h-3.5 text-intention-crimson" />
+            <span>Recusar Oferenda</span>
           </button>
         </div>
       )}

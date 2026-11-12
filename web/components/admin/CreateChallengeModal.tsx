@@ -101,20 +101,20 @@ export const CreateChallengeModal: React.FC<CreateChallengeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-void/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
-      <div className="card-ritual w-full max-w-lg p-5 space-y-4 shadow-2xl border-surface-border my-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-void/90 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
+      <div className="torn-dark-paper w-full max-w-lg p-6 sm:p-8 space-y-4 my-6">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-surface-border/60 pb-3">
+        <div className="flex items-center justify-between border-b border-intention-deep/60 pb-3">
           <div className="flex items-center gap-2">
-            <Flame className="w-5 h-5 text-ritual-flame" />
-            <h3 className="text-sm font-extrabold uppercase tracking-wider text-white">
-              Decretar Novo Desafio
+            <Flame className="w-5 h-5 text-intention-arterial" />
+            <h3 className="font-ritual text-base text-bone-aged tracking-wide">
+              Decretar Nova Provação
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:text-white transition rounded-lg"
+            className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center text-bone-muted hover:text-bone-aged transition"
             aria-label="Fechar"
           >
             <X className="w-5 h-5" />

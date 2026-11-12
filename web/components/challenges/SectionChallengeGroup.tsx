@@ -39,28 +39,28 @@ export function SectionChallengeGroup({
   const completedCount = challenges.filter((c) => c.status === 'completed').length;
 
   return (
-    <div className="space-y-3">
-      {/* Cabeçalho da Seção */}
+    <div className="space-y-4">
+      {/* Cabeçalho da Seção com Torn Strip */}
       <div
         onClick={() => setIsExpanded(!isExpanded)}
-        className="flex items-center justify-between p-3.5 rounded-xl bg-surface-elevated/80 border border-surface-border hover:border-gray-600 transition cursor-pointer select-none min-h-[48px]"
+        className="torn-strip flex items-center justify-between p-4 cursor-pointer select-none min-h-[52px]"
       >
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-abyss flex items-center justify-center border border-surface-border text-ritual-flame">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-void/80 flex items-center justify-center border border-intention-crimson text-intention-arterial">
             <Layers className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-ritual-gold bg-ritual-gold/10 px-1.5 py-0.5 rounded border border-ritual-gold/20">
+              <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-bone-aged bg-intention-blood/60 px-1.5 py-0.5 border border-intention-crimson/50">
                 Seção #{section.order_index + 1}
               </span>
-              <h3 className="text-sm font-bold text-white tracking-wide">
+              <h3 className="font-ritual text-base text-bone-aged tracking-wide">
                 {section.title}
               </h3>
             </div>
-            <p className="text-[11px] text-gray-400">
-              {challenges.length} {challenges.length === 1 ? 'desafio' : 'desafios'}
-              {challenges.length > 0 && ` (${completedCount} concluídos)`}
+            <p className="text-[11px] text-bone-muted/80 font-mono">
+              {challenges.length} {challenges.length === 1 ? 'provação' : 'provações'}
+              {challenges.length > 0 && ` (${completedCount} consagradas)`}
             </p>
           </div>
         </div>
@@ -68,28 +68,28 @@ export function SectionChallengeGroup({
         <button
           type="button"
           aria-label={isExpanded ? 'Recolher seção' : 'Expandir seção'}
-          className="text-gray-400 hover:text-white p-2 min-w-[44px] min-h-[44px] flex items-center justify-center"
+          className="text-bone-muted hover:text-bone-aged p-2 min-w-[44px] min-h-[44px] flex items-center justify-center"
         >
           {isExpanded ? (
-            <ChevronUp className="w-4 h-4" />
+            <ChevronUp className="w-5 h-5 text-intention-arterial" />
           ) : (
-            <ChevronDown className="w-4 h-4" />
+            <ChevronDown className="w-5 h-5 text-intention-arterial" />
           )}
         </button>
       </div>
 
       {/* Grid de Desafios da Seção */}
       {isExpanded && (
-        <div className="pl-1 space-y-3">
+        <div className="space-y-3">
           {challenges.length === 0 ? (
-            <div className="p-4 rounded-xl border border-dashed border-surface-border text-center space-y-1.5 bg-void/30">
-              <Skull className="w-5 h-5 mx-auto text-gray-600" />
-              <p className="text-xs text-gray-500">
-                Nenhum desafio decretado nesta seção até o momento.
+            <div className="p-6 border border-dashed border-intention-deep/60 text-center space-y-2 bg-void/60">
+              <Skull className="w-6 h-6 mx-auto text-intention-deep" />
+              <p className="text-xs text-bone-muted/60 font-mono">
+                Nenhuma provação decretada nesta seção até o momento.
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {challenges.map((challenge) => (
                 <ChallengeCard
                   key={challenge.id}

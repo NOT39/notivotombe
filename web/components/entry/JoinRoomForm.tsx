@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   Users,
   Clock,
+  Flame,
 } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -51,13 +52,13 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
 
     const cleanCode = roomCode.trim().toUpperCase();
     if (!cleanCode) {
-      errs.roomCode = 'Informe o código da sala (ex: NOT-1234 ou 6 dígitos).';
+      errs.roomCode = 'Informe o código da sala (ex: NOT-1234).';
     } else if (cleanCode.length < 3) {
       errs.roomCode = 'Código de sala inválido ou incompleto.';
     }
 
     if (!username.trim()) {
-      errs.username = 'Informe seu nome ou apelido na festa.';
+      errs.username = 'Informe seu nome ou apelido de iniciado.';
     } else if (username.trim().length < 2) {
       errs.username = 'O nome deve ter pelo menos 2 caracteres.';
     } else if (username.trim().length > 30) {
@@ -65,14 +66,13 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
     }
 
     if (!password) {
-      errs.password =
-        'Defina sua senha pessoal para proteger seu perfil nesta sala.';
+      errs.password = 'Defina sua senha de sangue individual.';
     } else if (password.length < 4) {
       errs.password = 'A senha deve conter ao menos 4 caracteres.';
     }
 
     if (!acceptedTerms) {
-      errs.terms = 'Você deve confirmar ter 18 anos ou mais e aceitar as regras.';
+      errs.terms = 'Você deve confirmar ter 18 anos ou mais e aceitar os edictos.';
     }
 
     setErrors(errs);
@@ -117,7 +117,7 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
     } catch (err: any) {
       setServerError(
         err.message ||
-          'Não foi possível entrar na sala ritualística. Tente novamente.',
+          'Não foi possível atravessar o umbral. Tente novamente.',
       );
     } finally {
       setIsSubmitting(false);
@@ -125,56 +125,55 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-6 py-2">
+    <div className="w-full max-w-lg mx-auto flex flex-col gap-6 py-2">
       {/* Top Navigation */}
       <div className="flex items-center justify-between">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition py-2 px-2 -ml-2 rounded-lg min-h-[44px]"
+          className="inline-flex items-center gap-1.5 text-xs text-bone-muted hover:text-bone-aged transition py-2 px-2 -ml-2 rounded-lg min-h-[44px]"
         >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Voltar ao início</span>
+          <ArrowLeft className="w-4 h-4 text-intention-arterial" />
+          <span>Voltar ao Santuário</span>
         </Link>
 
-        <span className="text-[11px] font-semibold text-ritual-flame uppercase tracking-widest flex items-center gap-1">
-          <Users className="w-3.5 h-3.5" />
+        <span className="text-[11px] font-bold text-bone-aged uppercase tracking-widest flex items-center gap-1">
+          <Users className="w-3.5 h-3.5 text-intention-crimson" />
           Iniciação
         </span>
       </div>
 
       {/* Header */}
-      <header className="space-y-1.5">
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
-          <span>Entrar na Sala</span>
-          <LogIn className="w-5 h-5 text-ritual-flame" />
+      <header className="space-y-1.5 text-center">
+        <h1 className="font-ritual text-3xl sm:text-4xl text-bone-aged tracking-wide drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
+          Entrar na Sala
         </h1>
-        <p className="text-xs text-gray-400 leading-relaxed">
-          Digite o código da sala fornecido pelo anfitrião, escolha seu apelido e defina sua senha individual de jogador.
+        <p className="text-xs text-bone-muted/80 max-w-sm mx-auto">
+          Digite o código da câmara ritualística, seu nome de iniciado e sua senha pessoal de acesso.
         </p>
       </header>
 
       {/* Server Error Alert */}
       {serverError && (
-        <div className="p-3.5 rounded-xl bg-red-950/40 border border-red-800/80 text-xs text-red-200 flex flex-col gap-2.5">
+        <div className="p-3.5 bg-red-950/70 border border-intention-crimson text-xs text-bone-aged flex flex-col gap-2.5">
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <AlertTriangle className="w-4 h-4 text-intention-flesh shrink-0 mt-0.5" />
             <span className="leading-relaxed">{serverError}</span>
           </div>
 
           {isExpired && expiredCode && (
             <Link
               href={`/sala/${expiredCode}/encerrada`}
-              className="mt-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 min-h-[44px] rounded-lg bg-surface hover:bg-surface-elevated text-ritual-flame border border-ritual-flame/40 text-xs font-bold transition"
+              className="mt-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 min-h-[44px] visceral-btn-secondary text-xs font-bold transition"
             >
-              <Clock className="w-3.5 h-3.5" />
+              <Clock className="w-3.5 h-3.5 text-intention-crimson" />
               <span>Ver Detalhes do Expurgo 24h</span>
             </Link>
           )}
         </div>
       )}
 
-      {/* Form Card */}
-      <form onSubmit={handleSubmit} className="card-ritual space-y-4" noValidate>
+      {/* Form Card (Torn Paper) */}
+      <form onSubmit={handleSubmit} className="torn-dark-paper p-6 sm:p-8 space-y-4" noValidate>
         <Input
           label="Código da Sala"
           placeholder="Ex: NOT-4082"
@@ -184,34 +183,34 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
             if (errors.roomCode) setErrors({ ...errors, roomCode: '' });
           }}
           error={errors.roomCode}
-          helperText="Código alfanumérico gerado pelo Mestre da festa."
+          helperText="Código alfanumérico da câmara."
           required
         />
 
         <Input
           label="Seu Nome / Apelido"
-          placeholder="Ex: Gabriel, Lari, Fantasma..."
+          placeholder="Ex: Arthur Cervero"
           value={username}
           onChange={(e) => {
             setUsername(e.target.value);
             if (errors.username) setErrors({ ...errors, username: '' });
           }}
           error={errors.username}
-          helperText="Como você será identificado nas provas e julgamentos."
+          helperText="Identificação nas provas e julgamentos."
           required
         />
 
         <Input
-          label="Sua Senha Pessoal de Jogador"
+          label="Sua Senha de Sangue"
           type="password"
-          placeholder="Defina uma senha pessoal para esta sala"
+          placeholder="••••••••"
           value={password}
           onChange={(e) => {
             setPassword(e.target.value);
             if (errors.password) setErrors({ ...errors, password: '' });
           }}
           error={errors.password}
-          helperText="Impede que outro participante use seu nome ou envie provas por você."
+          helperText="Protege seu perfil de iniciado contra impostores."
           required
         />
 
@@ -235,18 +234,18 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
             variant="primary"
             fullWidth
             isLoading={isSubmitting}
-            icon={<KeyRound className="w-4 h-4" />}
+            icon={<Flame className="w-4 h-4" />}
           >
-            Adentrar ao Ritual
+            Atravessar o Umbral
           </Button>
         </div>
       </form>
 
       {/* Identity Protection Notice */}
-      <div className="p-3.5 rounded-xl border border-surface-border bg-surface/50 text-gray-400 text-xs flex items-center gap-2.5">
-        <Shield className="w-4 h-4 text-ritual-flame shrink-0" />
+      <div className="p-3.5 border border-intention-deep/50 bg-charcoal/60 text-bone-muted text-xs flex items-center gap-2.5 font-mono">
+        <Shield className="w-4 h-4 text-intention-crimson shrink-0" />
         <span>
-          Sua senha vincula seu navegador ao jogador. Se seu celular descarregar, basta reconectar com o mesmo nome e senha.
+          Sua senha vincula sua identidade à câmara. Se desconectar, retorne com as mesmas credenciais.
         </span>
       </div>
     </div>

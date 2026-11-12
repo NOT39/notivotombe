@@ -22,17 +22,15 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseStyles =
-    'relative inline-flex items-center justify-center font-semibold rounded-xl text-sm transition-all duration-150 active:scale-[0.98] focus:outline-none disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100';
+    'relative inline-flex items-center justify-center font-bold uppercase tracking-wider text-xs transition-all duration-150 active:scale-[0.98] focus:outline-none disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100 min-h-[44px]';
 
   const variantStyles = {
-    primary:
-      'bg-gradient-to-r from-ritual-crimson to-ritual-blood text-white shadow-lg shadow-ritual-crimson/25 hover:brightness-110 focus:ring-2 focus:ring-ritual-crimson focus:ring-offset-2 focus:ring-offset-void',
-    secondary:
-      'bg-surface border border-surface-border text-gray-200 hover:bg-surface-elevated hover:text-white focus:ring-2 focus:ring-surface-border',
+    primary: 'visceral-btn text-bone-aged',
+    secondary: 'visceral-btn-secondary text-bone-muted',
     ghost:
-      'bg-transparent text-gray-400 hover:text-gray-100 hover:bg-surface/50',
+      'bg-transparent text-bone-muted hover:text-bone-aged hover:bg-intention-deep/20',
     danger:
-      'bg-red-950/60 border border-red-800/80 text-red-200 hover:bg-red-900/60 focus:ring-2 focus:ring-red-600',
+      'bg-red-950/80 border border-intention-crimson text-bone-aged hover:bg-red-900/80 focus:ring-2 focus:ring-intention-crimson',
   };
 
   const widthStyle = fullWidth ? 'w-full' : '';

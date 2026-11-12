@@ -121,26 +121,26 @@ export function ModerationQueueModal({
       <div
         role="dialog"
         aria-modal="true"
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-void/85 backdrop-blur-md animate-in fade-in duration-200"
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-void/90 backdrop-blur-md animate-in fade-in duration-200"
       >
-        <div className="card-ritual w-full max-w-2xl p-5 sm:p-6 rounded-2xl border border-surface-border bg-abyss shadow-2xl space-y-4 max-h-[92vh] flex flex-col">
+        <div className="torn-dark-paper w-full max-w-2xl p-6 sm:p-8 space-y-4 max-h-[92vh] flex flex-col">
           {/* Cabeçalho */}
-          <div className="flex items-start justify-between gap-3 border-b border-surface-border/50 pb-3 shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-ritual-crimson/20 border border-ritual-crimson/30 flex items-center justify-center text-ritual-flame">
+          <div className="flex items-start justify-between gap-3 border-b border-intention-deep/50 pb-3 shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-void border border-intention-crimson flex items-center justify-center text-intention-arterial">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-base font-bold text-white tracking-wide">
+                  <h3 className="font-ritual text-lg text-bone-aged tracking-wide">
                     Tribunal de Julgamento Ritual
                   </h3>
-                  <span className="text-[10px] text-gray-400 bg-void/60 px-2 py-0.5 rounded font-semibold border border-surface-border">
+                  <span className="text-[10px] text-bone-aged bg-intention-blood/40 px-2 py-0.5 font-bold font-mono border border-intention-crimson/50">
                     {isAdmin ? 'Mestre / Admin' : 'Conselho Moderador'}
                   </span>
                 </div>
-                <p className="text-xs text-gray-400">
-                  Avalie e julgue as comprovações submetidas pelos participantes
+                <p className="text-xs text-bone-muted/80">
+                  Avalie e sentencie as comprovações submetidas pelos iniciados
                 </p>
               </div>
             </div>
@@ -149,17 +149,17 @@ export function ModerationQueueModal({
               <button
                 onClick={fetchPendingSubmissions}
                 disabled={isLoading}
-                className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-gray-400 hover:text-white hover:bg-surface-elevated transition disabled:opacity-50"
+                className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-bone-muted hover:text-bone-aged transition disabled:opacity-50"
                 title="Atualizar fila"
               >
                 <RotateCw
-                  className={`w-4 h-4 ${isLoading ? 'animate-spin text-ritual-flame' : ''}`}
+                  className={`w-4 h-4 ${isLoading ? 'animate-spin text-intention-arterial' : ''}`}
                 />
               </button>
 
               <button
                 onClick={onClose}
-                className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-gray-400 hover:text-white hover:bg-surface-elevated transition"
+                className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center text-bone-muted hover:text-bone-aged transition"
                 aria-label="Fechar tribunal"
               >
                 <X className="w-5 h-5" />

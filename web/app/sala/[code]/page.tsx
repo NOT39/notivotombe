@@ -202,13 +202,13 @@ export default function SalaLivePage() {
   return (
     <div className="flex flex-col gap-5 py-2">
       {/* Top Bar */}
-      <div className="flex items-center justify-between gap-2 border-b border-surface-border/50 pb-3">
+      <div className="flex items-center justify-between gap-2 border-b border-intention-deep/50 pb-3">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition py-2 px-2 -ml-2 rounded-lg min-h-[44px]"
+          className="inline-flex items-center gap-1.5 text-xs text-bone-muted hover:text-bone-aged transition py-2 px-2 -ml-2 rounded-lg min-h-[44px]"
         >
-          <ArrowLeft className="w-4 h-4 text-ritual-flame" />
-          <span className="hidden sm:inline">Início</span>
+          <ArrowLeft className="w-4 h-4 text-intention-arterial" />
+          <span className="hidden sm:inline">Voltar ao Santuário</span>
         </Link>
 
         <div className="flex items-center gap-2">
@@ -216,44 +216,43 @@ export default function SalaLivePage() {
         </div>
       </div>
 
-      {/* Room Hero / Invite Bar */}
-      <div className="card-ritual p-4 space-y-3 bg-gradient-to-b from-surface to-abyss">
-        <div className="flex items-center justify-between">
+      {/* Room Hero / Invite Bar (Torn Dark Paper) */}
+      <div className="torn-dark-paper p-6 sm:p-8 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Flame className="w-4 h-4 text-ritual-flame animate-pulse" />
-            <span className="text-xs uppercase font-bold tracking-widest text-gray-400">
-              Câmara Ritualística
+            <span className="px-3 py-1 bg-intention-blood/50 border-l-4 border-intention-crimson text-xs font-mono font-bold text-bone-aged">
+              CÂMARA: {roomCode || '---'}
             </span>
           </div>
 
-          <span className="text-[10px] text-gray-500 flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            Expurgo 24h
+          <span className="text-[11px] text-bone-muted/80 flex items-center gap-1.5 font-mono">
+            <ShieldCheck className="w-3.5 h-3.5 text-intention-arterial" />
+            Salas sem atividade por 24h são purgadas
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-2 border-t border-intention-deep/40">
           <div>
-            <p className="text-[11px] text-gray-400">Código de Acesso:</p>
-            <p className="text-xl font-extrabold text-white tracking-wider font-mono">
-              {roomCode || '---'}
-            </p>
+            <p className="text-[11px] uppercase tracking-wider text-bone-muted/80 font-bold">Invocação do Círculo:</p>
+            <h1 className="font-ritual text-2xl sm:text-3xl text-bone-aged tracking-wide">
+              {roomCode ? `Câmara ${roomCode}` : 'Santuário Ativo'}
+            </h1>
           </div>
 
           <button
             type="button"
             onClick={handleCopyLink}
-            className="btn-secondary min-h-[44px] py-2 px-3 text-xs flex items-center gap-1.5"
+            className="visceral-btn min-h-[44px] py-2 px-4 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2"
           >
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-emerald-400 font-semibold">Copiado!</span>
+                <Check className="w-4 h-4 text-emerald-400" />
+                <span className="text-emerald-300 font-bold">Link Copiado!</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-ritual-flame" />
-                <span>Copiar Convite</span>
+                <Copy className="w-4 h-4" />
+                <span>Copiar Selo de Convite</span>
               </>
             )}
           </button>

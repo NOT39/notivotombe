@@ -24,22 +24,22 @@ export const PresenceList: React.FC<PresenceListProps> = ({
       case 'admin':
         return {
           label: 'Mestre',
-          icon: <Crown className="w-3 h-3 text-ritual-flame" />,
+          icon: <Crown className="w-3 h-3 text-intention-arterial" />,
           classes:
-            'border-ritual-crimson/40 bg-ritual-crimson/15 text-ritual-flame',
+            'border-intention-crimson bg-intention-deep/60 text-bone-aged',
         };
       case 'moderator':
         return {
           label: 'Carrasco',
-          icon: <Eye className="w-3 h-3 text-amber-400" />,
-          classes: 'border-amber-500/40 bg-amber-500/15 text-amber-400',
+          icon: <Eye className="w-3 h-3 text-intention-flesh" />,
+          classes: 'border-intention-blood/60 bg-charcoal text-bone-aged',
         };
       case 'player':
       default:
         return {
           label: 'Iniciado',
-          icon: <User className="w-3 h-3 text-gray-400" />,
-          classes: 'border-surface-border bg-surface text-gray-300',
+          icon: <User className="w-3 h-3 text-bone-muted/60" />,
+          classes: 'border-intention-deep/40 bg-void text-bone-muted',
         };
     }
   };

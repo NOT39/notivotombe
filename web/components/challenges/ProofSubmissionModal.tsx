@@ -257,36 +257,36 @@ export function ProofSubmissionModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-void/85 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-void/90 backdrop-blur-md animate-in fade-in duration-200"
     >
-      <div className="card-ritual w-full max-w-lg p-5 sm:p-6 rounded-2xl border border-surface-border bg-abyss shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div className="torn-dark-paper w-full max-w-lg p-6 sm:p-8 space-y-4 max-h-[92vh] overflow-y-auto">
         {/* Cabeçalho do Modal */}
-        <div className="flex items-start justify-between gap-3 border-b border-surface-border/50 pb-3">
+        <div className="flex items-start justify-between gap-3 border-b border-intention-deep/50 pb-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${
                   isIndividual
-                    ? 'bg-ritual-shadow/50 text-ritual-flame border-ritual-blood/50'
-                    : 'bg-indigo-950/50 text-indigo-300 border-indigo-800/50'
+                    ? 'bg-intention-deep/40 text-bone-aged border-intention-blood'
+                    : 'bg-void text-bone-muted border-intention-deep'
                 }`}
               >
-                {isIndividual ? <User className="w-3 h-3" /> : <Users className="w-3 h-3" />}
+                {isIndividual ? <User className="w-3 h-3 text-intention-arterial" /> : <Users className="w-3 h-3 text-intention-arterial" />}
                 {isIndividual ? 'Individual' : 'Coletivo'}
               </span>
 
-              <span className="text-[10px] text-gray-400 uppercase tracking-widest font-semibold">
+              <span className="text-[10px] text-bone-muted/80 uppercase tracking-widest font-mono">
                 Comprovação de Ritual
               </span>
             </div>
 
-            <h3 className="text-base font-bold text-white tracking-wide leading-snug">
+            <h3 className="font-ritual text-lg text-bone-aged tracking-wide leading-snug">
               {challenge.title}
             </h3>
 
             {challenge.reward && (
-              <div className="flex items-center gap-1 text-xs text-ritual-gold font-medium">
-                <Gift className="w-3.5 h-3.5 text-ritual-gold shrink-0" />
+              <div className="flex items-center gap-1.5 text-xs text-bone-aged/90 font-mono">
+                <Gift className="w-3.5 h-3.5 text-intention-arterial shrink-0" />
                 <span>Recompensa: {challenge.reward}</span>
               </div>
             )}
@@ -295,7 +295,7 @@ export function ProofSubmissionModal({
           <button
             onClick={onClose}
             disabled={isSubmitting}
-            className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-gray-400 hover:text-white hover:bg-surface-elevated transition disabled:opacity-50"
+            className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center text-bone-muted hover:text-bone-aged transition disabled:opacity-50"
             aria-label="Fechar modal"
           >
             <X className="w-5 h-5" />
@@ -527,17 +527,17 @@ export function ProofSubmissionModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               disabled={isSubmitting}
-              className="w-full px-3 py-2 text-xs rounded-xl bg-void border border-surface-border text-white placeholder-gray-500 focus:outline-none focus:border-ritual-flame transition resize-none disabled:opacity-50"
+              className="w-full px-3.5 py-2.5 text-xs raw-input text-bone-aged placeholder:text-bone-muted/40 resize-none disabled:opacity-50"
             />
           </div>
 
           {/* Botões de Ação */}
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-surface-border/50">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-intention-deep/50">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold text-gray-400 hover:text-white hover:bg-surface-elevated transition disabled:opacity-50"
+              className="visceral-btn-secondary min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition disabled:opacity-50"
             >
               Cancelar
             </button>
@@ -548,7 +548,7 @@ export function ProofSubmissionModal({
                 isSubmitting ||
                 (proofType === 'media' && !selectedFile)
               }
-              className="btn-ritual min-h-[44px] text-xs py-2.5 px-5 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="visceral-btn min-h-[44px] text-xs py-2.5 px-5 flex items-center justify-center gap-2 font-bold uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (
                 <>

@@ -1,48 +1,279 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Inter:wght@400;500;600;700&family=Syne:wght@700;800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #07070a;
-  --foreground: #f3f4f6;
+@layer base {
+  :root {
+    color-scheme: dark;
+    --background: #0a0505;
+    --foreground: #e2d9cc;
+  }
+
+  body {
+    background-color: #0a0505;
+    color: #e2d9cc;
+    background-image:
+      radial-gradient(circle at 18% 12%, rgba(136, 19, 55, 0.22) 0%, transparent 45%),
+      radial-gradient(circle at 82% 88%, rgba(185, 28, 28, 0.16) 0%, transparent 50%),
+      radial-gradient(circle at 50% 50%, rgba(20, 9, 9, 0.92) 0%, #0a0505 100%);
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    touch-action: manipulation;
+  }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  /* Garante área de toque confortável e fluidez de rolagem em smartphones */
-  touch-action: manipulation;
+/* Modais e Dialogs Nativos */
+dialog:modal {
+  overscroll-behavior: contain;
 }
 
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: radial-gradient(
+    circle at center,
+    rgba(16, 4, 4, 0.88) 0%,
+    rgba(6, 2, 2, 0.97) 100%
+  );
+  backdrop-filter: blur(4px);
+}
+
+/* Papel rasgado escuro manchado de sangue seco */
+.torn-dark-paper {
+  position: relative;
+  background-color: #130808;
+  background-image:
+    radial-gradient(ellipse at 92% 8%, rgba(153, 27, 27, 0.34) 0%, rgba(127, 29, 29, 0.12) 32%, transparent 62%),
+    radial-gradient(ellipse at 6% 94%, rgba(136, 19, 55, 0.28) 0%, transparent 55%),
+    repeating-linear-gradient(
+      -4deg,
+      rgba(255, 245, 220, 0.012) 0px,
+      rgba(255, 245, 220, 0.012) 2px,
+      rgba(0, 0, 0, 0.18) 2px,
+      rgba(0, 0, 0, 0.18) 5px
+    );
+  border: 1px solid rgba(153, 27, 27, 0.55);
+  box-shadow:
+    0 18px 38px rgba(0, 0, 0, 0.92),
+    inset 0 0 36px rgba(0, 0, 0, 0.85),
+    inset 3px 0 0 rgba(185, 28, 28, 0.65);
+  clip-path: polygon(
+    0% 4px,
+    3% 0%,
+    14% 3px,
+    27% 0%,
+    42% 4px,
+    58% 1px,
+    74% 3px,
+    89% 0%,
+    97% 4px,
+    100% 1px,
+    100% calc(100% - 5px),
+    98% 100%,
+    84% calc(100% - 3px),
+    68% 100%,
+    51% calc(100% - 4px),
+    33% 100%,
+    16% calc(100% - 2px),
+    4% 100%,
+    0% calc(100% - 4px)
+  );
+}
+
+/* Folha de papel envelhecido / osso sujo de sangue coagulado (Pergaminhos, Avisos, Cards de Destaque) */
+.torn-parchment-blood {
+  position: relative;
+  color: #1c0b0b;
+  background-color: #d8c8b0;
+  background-image:
+    radial-gradient(circle at 90% 12%, rgba(140, 14, 14, 0.52) 0%, rgba(105, 10, 10, 0.22) 26%, transparent 52%),
+    radial-gradient(circle at 12% 88%, rgba(120, 15, 15, 0.38) 0%, transparent 44%),
+    radial-gradient(circle at 48% 50%, rgba(235, 222, 200, 0.4) 0%, rgba(168, 145, 118, 0.55) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(45, 20, 15, 0.03) 0px,
+      rgba(45, 20, 15, 0.03) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+  box-shadow:
+    0 20px 45px rgba(0, 0, 0, 0.95),
+    inset 0 0 42px rgba(78, 12, 12, 0.48);
+  clip-path: polygon(
+    0% 6px,
+    2% 1px,
+    9% 5px,
+    19% 0%,
+    31% 4px,
+    46% 1px,
+    62% 5px,
+    77% 0%,
+    91% 4px,
+    98% 1px,
+    100% 7px,
+    99% 35%,
+    100% 68%,
+    99% calc(100% - 6px),
+    95% 100%,
+    81% calc(100% - 4px),
+    64% 100%,
+    48% calc(100% - 5px),
+    29% 100%,
+    12% calc(100% - 3px),
+    2% 100%,
+    0% calc(100% - 5px),
+    1% 54%
+  );
+}
+
+/* Tira de papel rasgado para cabeçalhos de seção */
+.torn-strip {
+  background: linear-gradient(90deg, #4c0519 0%, #7f1d1d 45%, #1c0909 100%);
+  border-left: 4px solid #dc2626;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.8);
+  clip-path: polygon(
+    0% 0%,
+    98% 2px,
+    100% 42%,
+    97% 100%,
+    2% calc(100% - 2px),
+    0% 80%
+  );
+}
+
+/* Borda de cicatriz / corte seco */
+.scar-divider {
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    #7f1d1d 15%,
+    #dc2626 50%,
+    #7f1d1d 85%,
+    transparent 100%
+  );
+  position: relative;
+}
+
+/* Botão visceral de sangue coagulado / papel rasgado */
+.visceral-btn {
+  background: linear-gradient(180deg, #991b1b 0%, #650a0a 100%);
+  color: #fef3c7;
+  border: 1px solid #dc2626;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 243, 199, 0.25),
+    0 6px 16px rgba(0, 0, 0, 0.85);
+  clip-path: polygon(
+    0% 2px,
+    4% 0%,
+    96% 1px,
+    100% 4px,
+    99% calc(100% - 2px),
+    94% 100%,
+    5% calc(100% - 1px),
+    0% calc(100% - 3px)
+  );
+  transition: all 0.15s ease;
+}
+
+.visceral-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%);
+  box-shadow:
+    0 0 22px rgba(220, 38, 38, 0.55),
+    inset 0 1px 0 rgba(254, 243, 199, 0.4);
+  transform: translateY(-1px);
+}
+
+.visceral-btn-secondary {
+  background: #1a0b0b;
+  color: #e2d9cc;
+  border: 1px solid #6b1426;
+  clip-path: polygon(
+    0% 2px,
+    5% 0%,
+    95% 1px,
+    100% 3px,
+    98% 100%,
+    3% calc(100% - 1px)
+  );
+  transition: all 0.15s ease;
+}
+
+.visceral-btn-secondary:hover:not(:disabled) {
+  background: #2b1010;
+  border-color: #b91c1c;
+  color: #fef3c7;
+}
+
+/* Inputs rústicos sem cara de SaaS */
+.raw-input {
+  background-color: #090303;
+  border: 1px solid #5c1322;
+  border-left: 3px solid #991b1b;
+  color: #fef3c7;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.raw-input:focus {
+  outline: none;
+  border-color: #dc2626;
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.9),
+    0 0 12px rgba(185, 28, 28, 0.35);
+}
+
+/* Compatibilidade com classes anteriores reestilizadas para a atmosfera visceral */
 @layer components {
   .btn-primary {
-    @apply relative inline-flex items-center justify-center font-semibold rounded-xl px-5 py-3.5 transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none min-h-[44px];
-    background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
-    box-shadow: 0 4px 18px -2px rgba(225, 29, 72, 0.45);
-    color: #ffffff;
+    @apply visceral-btn inline-flex items-center justify-center font-bold uppercase tracking-wider text-xs px-5 py-3.5 transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none min-h-[44px];
   }
 
   .btn-secondary {
-    @apply relative inline-flex items-center justify-center font-medium rounded-xl px-5 py-3.5 transition-all duration-200 active:scale-[0.98] border border-surface-border bg-surface text-gray-200 hover:bg-surface-elevated hover:text-white disabled:opacity-50 disabled:pointer-events-none min-h-[44px];
+    @apply visceral-btn-secondary inline-flex items-center justify-center font-bold uppercase tracking-wider text-xs px-5 py-3.5 transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none min-h-[44px];
   }
 
   .btn-ritual {
-    @apply relative inline-flex items-center justify-center font-bold rounded-xl px-4 py-2.5 transition-all duration-200 active:scale-[0.98] bg-ritual-flame hover:bg-ritual-crimson text-white shadow-md shadow-ritual-flame/25 disabled:opacity-50 disabled:pointer-events-none min-h-[44px];
+    @apply visceral-btn inline-flex items-center justify-center font-bold uppercase tracking-wider text-xs px-4 py-2.5 transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none min-h-[44px];
   }
 
   .btn-ritual-secondary {
-    @apply relative inline-flex items-center justify-center font-medium rounded-xl px-4 py-2.5 transition-all duration-200 active:scale-[0.98] border border-surface-border bg-surface-elevated text-gray-200 hover:bg-surface-border hover:text-white disabled:opacity-50 disabled:pointer-events-none min-h-[44px];
+    @apply visceral-btn-secondary inline-flex items-center justify-center font-bold uppercase tracking-wider text-xs px-4 py-2.5 transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none min-h-[44px];
   }
 
   .card-ritual {
-    @apply rounded-2xl border border-surface-border bg-surface p-5 transition-all;
+    @apply relative border border-intention-deep/60 bg-[#130808]/90 text-bone-muted p-5 transition-all shadow-[0_12px_32px_rgba(0,0,0,0.9)] rounded-none;
+    background-image:
+      radial-gradient(ellipse at 92% 8%, rgba(153, 27, 27, 0.22) 0%, transparent 55%),
+      repeating-linear-gradient(
+        -4deg,
+        rgba(255, 245, 220, 0.01) 0px,
+        rgba(255, 245, 220, 0.01) 2px,
+        rgba(0, 0, 0, 0.15) 2px,
+        rgba(0, 0, 0, 0.15) 5px
+      );
   }
 }
 
-/* Ocultar barra de rolagem em carrosséis mantendo rolagem horizontal suave */
+/* Scrollbar temática arterial */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0505;
+}
+::-webkit-scrollbar-thumb {
+  background: #7f1d1d;
+  border: 1px solid #1a0f0f;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #dc2626;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

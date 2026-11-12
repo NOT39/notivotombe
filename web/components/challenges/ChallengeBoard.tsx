@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Section, ChallengeWithDetails, UserRole, UserChallengeStatus } from '@/types/database';
 import { SectionChallengeGroup } from './SectionChallengeGroup';
+import { ChallengeCard } from './ChallengeCard';
 import { ProofSubmissionModal } from './ProofSubmissionModal';
 import {
   Flame,
@@ -91,22 +92,22 @@ export function ChallengeBoard({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Resumo do Mural / Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-border/50 pb-3">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-ritual-flame/10 border border-ritual-flame/20 flex items-center justify-center text-ritual-flame">
-            <Flame className="w-4 h-4" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-intention-deep/50 pb-4">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 bg-void border border-intention-crimson flex items-center justify-center text-intention-arterial">
+            <Flame className="w-5 h-5 animate-pulse" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white tracking-wide flex items-center gap-2">
-              <span>Mural dos Desafios</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-surface-elevated text-gray-400 border border-surface-border">
-                {completedChallenges}/{totalChallenges} concluídos
+            <h2 className="font-ritual text-xl text-bone-aged tracking-wide flex items-center gap-2">
+              <span>Mural das Provações</span>
+              <span className="text-xs px-2.5 py-0.5 font-mono bg-intention-blood/40 text-bone-aged border border-intention-crimson/50">
+                {completedChallenges}/{totalChallenges} consagradas
               </span>
             </h2>
-            <p className="text-xs text-gray-400">
-              Desafios e provações decretados para esta câmara
+            <p className="text-xs text-bone-muted/80">
+              Desafios e votos decretados para os iniciados desta câmara
             </p>
           </div>
         </div>
@@ -117,7 +118,7 @@ export function ChallengeBoard({
             {sections.length === 0 && onOpenCreateSection && (
               <button
                 onClick={onOpenCreateSection}
-                className="btn-ritual text-xs py-1.5 px-3 flex items-center gap-1.5"
+                className="visceral-btn text-xs py-2 px-3 flex items-center gap-1.5"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 <span>Nova Seção</span>
@@ -126,81 +127,77 @@ export function ChallengeBoard({
             {sections.length > 0 && onOpenCreateChallenge && (
               <button
                 onClick={onOpenCreateChallenge}
-                className="btn-ritual text-xs py-1.5 px-3 flex items-center gap-1.5"
+                className="visceral-btn text-xs py-2 px-3 flex items-center gap-1.5"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
-                <span>Decretar Desafio</span>
+                <span>Decretar Provação</span>
               </button>
             )}
           </div>
         )}
       </div>
 
-      {/* Banner de Submissão Pendente de Julgamento (RF-18) */}
+      {/* Banner de Submissão Pendente de Julgamento */}
       {userStatus?.hasPendingSubmission && (
-        <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-600/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="p-4 bg-intention-deep/40 border border-intention-crimson flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Clock className="w-4 h-4 text-ritual-flame animate-spin shrink-0" />
+            <Clock className="w-5 h-5 text-intention-arterial animate-spin shrink-0" />
             <div className="text-xs">
-              <span className="font-bold text-amber-200">
-                Aguardando Julgamento de Prova:
-              </span>{' '}
-              <p className="text-[11px] text-amber-300/80">
-                Sua comprovação está sob avaliação do moderador ou mestre. Novos envios permanecem bloqueados enquanto a análise estiver pendente (RF-18).
+              <span className="font-bold text-bone-aged uppercase tracking-wider block">
+                Aguardando Decreto dos Juízes:
+              </span>
+              <p className="text-[11px] text-bone-muted/90 font-mono">
+                Sua prova está sendo examinada no cadafalso. Novas provações permanecem seladas até a sentença.
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {/* Banner de Reserva Ativa do Jogador (se houver e não estiver pendente) */}
+      {/* Banner de Reserva Ativa do Jogador */}
       {userLockedChallenge && !userStatus?.hasPendingSubmission && (
-        <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-600/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="p-4 bg-charcoal border border-intention-crimson flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_0_18px_rgba(220,38,38,0.3)]">
           <div className="flex items-center gap-2.5">
-            <Clock className="w-4 h-4 text-ritual-flame animate-pulse shrink-0" />
+            <Clock className="w-5 h-5 text-intention-flesh animate-pulse shrink-0" />
             <div className="text-xs">
-              <span className="font-bold text-amber-200">
-                Sua Provação em Andamento:
-              </span>{' '}
-              <span className="text-white font-semibold">
-                {userLockedChallenge.title}
+              <span className="font-bold text-bone-aged uppercase tracking-wider block">
+                Provação Reclamada sob sua Custódia:
               </span>
-              <p className="text-[11px] text-amber-300/80">
-                Você reservou este desafio individualmente. Realize a prova e clique em &quot;Enviar Prova&quot; ou libere para outros iniciados.
+              <p className="text-[11px] text-bone-aged/90 font-ritual">
+                &quot;{userLockedChallenge.title}&quot;
               </p>
             </div>
           </div>
-
           <button
             onClick={() => handleProofClick(userLockedChallenge)}
-            className="btn-ritual text-xs py-1.5 px-3 flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+            className="visceral-btn text-xs py-2 px-4 flex items-center justify-center gap-1.5 font-bold uppercase tracking-wider shrink-0"
           >
-            <Flame className="w-3.5 h-3.5" />
-            <span>Enviar Prova</span>
+            <FileCheck className="w-3.5 h-3.5" />
+            <span>Entregar Prova</span>
           </button>
         </div>
       )}
 
       {/* Barra de Filtros */}
       {totalChallenges > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs no-scrollbar">
           <button
             onClick={() => setActiveFilter('all')}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl font-medium transition shrink-0 flex items-center justify-center ${
+            className={`min-h-[40px] px-3.5 py-1.5 font-bold uppercase tracking-wider text-xs transition shrink-0 flex items-center justify-center ${
               activeFilter === 'all'
-                ? 'bg-ritual-flame text-white shadow-sm'
-                : 'bg-surface-elevated text-gray-400 hover:text-white border border-surface-border'
+                ? 'visceral-btn'
+                : 'visceral-btn-secondary'
             }`}
           >
-            Todos ({totalChallenges})
+            Todas ({totalChallenges})
           </button>
 
           <button
             onClick={() => setActiveFilter('available')}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl font-medium transition shrink-0 flex items-center justify-center ${
+            className={`min-h-[40px] px-3.5 py-1.5 font-bold uppercase tracking-wider text-xs transition shrink-0 flex items-center justify-center ${
               activeFilter === 'available'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'bg-surface-elevated text-gray-400 hover:text-white border border-surface-border'
+                ? 'visceral-btn'
+                : 'visceral-btn-secondary'
             }`}
           >
             Disponíveis ({availableChallenges})
@@ -208,21 +205,21 @@ export function ChallengeBoard({
 
           <button
             onClick={() => setActiveFilter('completed')}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl font-medium transition shrink-0 flex items-center justify-center ${
+            className={`min-h-[40px] px-3.5 py-1.5 font-bold uppercase tracking-wider text-xs transition shrink-0 flex items-center justify-center ${
               activeFilter === 'completed'
-                ? 'bg-surface-elevated text-emerald-400 border border-emerald-800/80 font-bold'
-                : 'bg-surface-elevated text-gray-400 hover:text-white border border-surface-border'
+                ? 'visceral-btn'
+                : 'visceral-btn-secondary'
             }`}
           >
-            Concluídos ({completedChallenges})
+            Consagradas ({completedChallenges})
           </button>
 
           <button
             onClick={() => setActiveFilter('individual')}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl font-medium transition shrink-0 flex items-center justify-center ${
+            className={`min-h-[40px] px-3.5 py-1.5 font-bold uppercase tracking-wider text-xs transition shrink-0 flex items-center justify-center ${
               activeFilter === 'individual'
-                ? 'bg-ritual-crimson text-white'
-                : 'bg-surface-elevated text-gray-400 hover:text-white border border-surface-border'
+                ? 'visceral-btn'
+                : 'visceral-btn-secondary'
             }`}
           >
             Individuais
@@ -230,86 +227,61 @@ export function ChallengeBoard({
 
           <button
             onClick={() => setActiveFilter('collective')}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl font-medium transition shrink-0 flex items-center justify-center ${
+            className={`min-h-[40px] px-3.5 py-1.5 font-bold uppercase tracking-wider text-xs transition shrink-0 flex items-center justify-center ${
               activeFilter === 'collective'
-                ? 'bg-indigo-600 text-white'
-                : 'bg-surface-elevated text-gray-400 hover:text-white border border-surface-border'
+                ? 'visceral-btn'
+                : 'visceral-btn-secondary'
             }`}
           >
-            Coletivos
+            Coletivas
           </button>
         </div>
       )}
 
       {/* Estado Vazio: Nenhuma Seção ou Nenhum Desafio */}
       {totalChallenges === 0 ? (
-        <div className="p-8 rounded-2xl border border-dashed border-surface-border text-center space-y-3 bg-abyss/40">
-          <Skull className="w-10 h-10 mx-auto text-gray-600 animate-pulse" />
+        <div className="torn-dark-paper p-8 text-center space-y-3">
+          <Skull className="w-12 h-12 mx-auto text-intention-crimson animate-pulse" />
           <div className="space-y-1">
-            <h4 className="text-sm font-bold uppercase tracking-wider text-gray-300">
-              Mural dos Desafios Vazio
+            <h4 className="font-ritual text-base text-bone-aged tracking-wide">
+              Mural das Provações Silencioso
             </h4>
-            <p className="text-xs text-gray-500 max-w-sm mx-auto leading-relaxed">
+            <p className="text-xs text-bone-muted/80 max-w-sm mx-auto leading-relaxed font-sans">
               {isAdmin
-                ? 'Você é o anfitrião desta câmara ritual. Crie seções no Painel do Mestre e decrete os primeiros desafios da noite para os iniciados.'
-                : 'O anfitrião da câmara ainda está preparando os rituais e provações. Mantenha-se atento e aguarde novas convocações.'}
+                ? 'Você é o Mestre desta câmara ritual. Crie seções no Painel de Comando e decrete as primeiras provações da noite para os iniciados.'
+                : 'O Mestre da câmara ainda prepara os ritos e provações. Mantenha os sentidos aguçados e aguarde novas convocações.'}
             </p>
           </div>
           {isAdmin && (
-            <div className="flex flex-wrap justify-center gap-2 pt-2">
+            <div className="flex flex-wrap justify-center gap-3 pt-3">
               {sections.length === 0 && onOpenCreateSection && (
                 <button
                   onClick={onOpenCreateSection}
-                  className="btn-ritual text-xs py-2 px-4 flex items-center gap-1.5"
+                  className="visceral-btn text-xs py-2.5 px-4 flex items-center gap-2"
                 >
                   <PlusCircle className="w-4 h-4" />
-                  <span>Criar Primeira Seção</span>
+                  <span>Erguer Primeira Seção</span>
                 </button>
               )}
-              {onOpenCreateChallenge && (
+              {sections.length > 0 && onOpenCreateChallenge && (
                 <button
                   onClick={onOpenCreateChallenge}
-                  className="btn-ritual-secondary text-xs py-2 px-4 flex items-center gap-1.5"
+                  className="visceral-btn text-xs py-2.5 px-4 flex items-center gap-2"
                 >
                   <PlusCircle className="w-4 h-4" />
-                  <span>Decretar Novo Desafio</span>
+                  <span>Decretar Provação</span>
                 </button>
               )}
             </div>
           )}
         </div>
-      ) : sortedSections.length === 0 ? (
-        /* Caso haja desafios sem seções configuradas */
-        <div className="space-y-3">
-          <SectionChallengeGroup
-            section={{
-              id: 'default',
-              room_id: '',
-              title: 'Provações Gerais',
-              order_index: 0,
-              created_at: new Date(),
-            }}
-            challenges={challenges.filter(filterChallenge)}
-            roomCode={roomCode}
-            currentUserId={currentUserId}
-            currentUserRole={currentUserRole}
-            userHasPendingSubmission={userStatus?.hasPendingSubmission}
-            userPendingChallengeId={userStatus?.pendingChallengeId}
-            userActiveLockedChallengeId={userStatus?.activeLockedChallengeId}
-            onReserveSuccess={() => onRefresh?.()}
-            onCancelReserveSuccess={() => onRefresh?.()}
-            onSubmitProofClick={handleProofClick}
-          />
-        </div>
-      ) : (
-        /* Renderiza Seções Ordenadas com seus respectivos Desafios */
-        <div className="space-y-5">
+      ) : sections.length > 0 ? (
+        <div className="space-y-6">
           {sortedSections.map((section) => {
             const sectionChallenges = challenges
               .filter((c) => c.section_id === section.id)
               .filter(filterChallenge);
 
-            // Se um filtro estiver ativo e a seção não tiver desafios correspondentes, omite
             if (activeFilter !== 'all' && sectionChallenges.length === 0) {
               return null;
             }
@@ -325,25 +297,48 @@ export function ChallengeBoard({
                 userHasPendingSubmission={userStatus?.hasPendingSubmission}
                 userPendingChallengeId={userStatus?.pendingChallengeId}
                 userActiveLockedChallengeId={userStatus?.activeLockedChallengeId}
-                onReserveSuccess={() => onRefresh?.()}
-                onCancelReserveSuccess={() => onRefresh?.()}
+                onReserveSuccess={onRefresh}
+                onCancelReserveSuccess={onRefresh}
                 onSubmitProofClick={handleProofClick}
               />
             );
           })}
         </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {challenges.filter(filterChallenge).map((challenge) => (
+              <ChallengeCard
+                key={challenge.id}
+                challenge={challenge}
+                roomCode={roomCode}
+                currentUserId={currentUserId}
+                currentUserRole={currentUserRole}
+                userHasPendingSubmission={userStatus?.hasPendingSubmission}
+                userPendingChallengeId={userStatus?.pendingChallengeId}
+                userActiveLockedChallengeId={userStatus?.activeLockedChallengeId}
+                onReserveSuccess={onRefresh}
+                onCancelReserveSuccess={onRefresh}
+                onSubmitProofClick={handleProofClick}
+              />
+            ))}
+          </div>
+        </div>
       )}
 
-      {/* Modal de Envio de Prova (Upload / Presencial - FE-06) */}
-      <ProofSubmissionModal
-        isOpen={Boolean(submissionChallenge)}
-        onClose={() => setSubmissionChallenge(null)}
-        roomCode={roomCode}
-        challenge={submissionChallenge}
-        onSubmissionSuccess={() => {
-          onRefresh?.();
-        }}
-      />
+      {/* Modal de Envio de Provas */}
+      {submissionChallenge && (
+        <ProofSubmissionModal
+          challenge={submissionChallenge}
+          roomCode={roomCode}
+          isOpen={Boolean(submissionChallenge)}
+          onClose={() => setSubmissionChallenge(null)}
+          onSubmissionSuccess={() => {
+            setSubmissionChallenge(null);
+            if (onRefresh) onRefresh();
+          }}
+        />
+      )}
     </div>
   );
 }
