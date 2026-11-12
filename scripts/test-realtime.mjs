@@ -137,8 +137,36 @@ async function runRealtimeTests() {
       }),
     ]);
 
-    // 5. Valida desconexão e evento player:left
-    console.log('[Test Realtime] 4. Validando desconexão e evento player:left...');
+    // 5. Valida difusão de alteração de estado (BE-11: room:state_change -> room:state_update)
+    console.log('[Test Realtime] 4. Validando difusão de evento room:state_change (BE-11)...');
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error('Timeout aguardando evento room:state_update no socket2')),
+        3000,
+      );
+
+      socket2.once('room:state_update', (eventData) => {
+        clearTimeout(timeout);
+        assert.strictEqual(eventData.type, 'challenge:created');
+        assert.strictEqual(eventData.actorId, user1Id);
+        assert.strictEqual(eventData.actorUsername, 'JogadorUm');
+        assert.strictEqual(eventData.actorRole, 'player');
+        assert.strictEqual(eventData.roomId, createdRoomId);
+        assert.ok(eventData.timestamp, 'Deve conter timestamp ISO');
+        assert.strictEqual(eventData.challengeTitle, 'Prova da Serpente');
+        resolve();
+      });
+
+      // socket1 emite state_change tentando injetar outro roomId
+      socket1.emit('room:state_change', {
+        type: 'challenge:created',
+        challengeTitle: 'Prova da Serpente',
+        roomId: 'sala-falsa-tentativa-de-injecao',
+      });
+    });
+
+    // 6. Valida desconexão e evento player:left
+    console.log('[Test Realtime] 5. Validando desconexão e evento player:left...');
     await new Promise((resolve) => {
       socket1.once('player:left', (data) => {
         assert.strictEqual(data.userId, user2Id);
