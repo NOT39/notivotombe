@@ -27,7 +27,7 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 - [x] **FE-03**: Integração do Cliente Socket.IO no Frontend com listagem de jogadores online e status de conexão.
 
 ### Fase 4: Gestão da Sala & Desafios
-- [ ] **BE-05**: Endpoints de Gestão da Sala (Criação de seções, desafios, tipos de desafio, recompensas em texto livre conforme D-09).
+- [x] **BE-05**: Endpoints de Gestão da Sala (Criação de seções, desafios, tipos de desafio, recompensas em texto livre conforme D-09).
 - [ ] **FE-04**: Painel do Administrador (Criação e edição de seções, desafios, promoção de moderadores).
 - [ ] **FE-05**: Visão do Jogador (Mural de desafios agrupados por seção, status de disponibilidade).
 
