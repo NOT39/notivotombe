@@ -52,7 +52,7 @@ async function runInfraTests() {
     'Serviço backend deve apontar contexto de build para ./apps/backend',
   );
   assert.ok(
-    composeContent.includes('media:${MEDIA_DIR:-/data/media}'),
+    composeContent.includes('media:/data/media'),
     'Serviço backend deve montar o volume persistente media',
   );
   assert.ok(
