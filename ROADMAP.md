@@ -2,12 +2,12 @@
 
 ## Visão Geral da Arquitetura
 Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões aprovadas D-01 a D-12:
-- **Stack**: Next.js (App Router, Node runtime) + PostgreSQL 16 + Socket.IO (processo realtime isolado) + Caddy (proxy TLS/upload) + Expirer job.
+- **Stack**: Next.js (App Router, Standalone Node runtime) + NestJS v12 (`backend/` com REST API, WebSockets `TombeGateway` e agendador `PurgeScheduler`) + PostgreSQL 16 + Coolify (Traefik reverse proxy nativo).
 - **Monorepo / Estrutura**:
-  - `web/`: Aplicação Next.js (Frontend React + API Route Handlers REST/Uploads).
-  - `realtime/`: Servidor Node.js dedicado com Socket.IO para presença e broadcasts.
-  - `scripts/`: Scripts utilitários e rotina de expurgo cron (`expire.mjs`).
-  - `docker-compose.yml` e `Caddyfile`: Orquestração de contêineres e proxy reverso.
+  - `web/`: Aplicação Next.js (Frontend React, Tailwind CSS e proxy rewrites para o backend).
+  - `backend/`: Serviço modular NestJS v12 (REST endpoints, autenticação Argon2id, módulos de câmaras, usuários, seções, desafios com trava atômica `FOR UPDATE`, upload/streaming de mídia, WebSockets em tempo real e expurgo agendado de 24h).
+  - `docker-compose.yml`: Topologia com 3 serviços essenciais (`db`, `backend`, `web`), volumes persistentes (`pgdata`, `media`) e labels Traefik configuradas para deploy no Coolify.
+  - `scripts/`: Suíte automatizada de testes e migrações do banco de dados.
 
 ---
 
@@ -42,3 +42,25 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 - [x] **BE-09**: Worker de expurgo (`scripts/expire.mjs`) para limpeza de salas e mídias órfãs após inatividade de 24h (D-06).
 - [x] **FE-08**: Tela de Encerramento da Sala e Polimento Final de UX Mobile.
 - [x] **BE-10**: Configuração final do Caddyfile, limites de payload (55MB) e auditoria de segurança self-host.
+- [x] **BE-11**: Broadcast em tempo real de eventos de estado da câmara via Socket.IO (`room:state_change` -> `room:state_update`).
+- [x] **FE-09**: Bloqueio de participação em desafios para Mestre e Moderador (`canContest` restrito a `player`).
+- [x] **FE-10**: Layout 1:1 dual-column com `SacrificeTablePanel` in-page e formulário colapsável inline.
+- [x] **BE-12**: Trava atômica direta na submissão de desafios individuais e desativação de reserva prévia isolada.
+- [x] **FE-12**: Unificação de modal único de comprovação, prévia de mídia instantânea e fluxo direto de realização.
+
+---
+
+### Fase 7: Migração para NestJS e Ambiente Coolify (Deploy Nativo Traefik)
+- [x] **BE-13**: Scaffolding do serviço NestJS v12 (`backend/`), Dockerfile, integração com PostgreSQL 16 existente e configuração no Docker Compose.
+- [x] **BE-14**: Módulo de Autenticação, Gestão de Câmaras e Usuários (`AuthModule`, `RoomsModule`, `UsersModule`) com Argon2id, JWT cookies/bearer e `RolesGuard`.
+- [x] **BE-15**: Módulo de Seções, Desafios e Trava Atômica (`ChallengesModule`) com transações atômicas de concorrência (`FOR UPDATE`) e regras de papéis.
+- [x] **BE-16**: Módulo de Submissões, Upload de Mídia e Julgamento (`SubmissionsModule`, `MediaModule`) com validação de magic bytes, limites de 5MB/50MB e regras de rejeição/bloqueio.
+- [x] **BE-17**: Gateway Realtime WebSocket e Expurgo Agendado (`TombeGateway`, `PurgeScheduler`) integrados ao NestJS com isolamento de salas e rotina de 24h.
+- [x] **FE-13**: Integração do Frontend Next.js (`web/`) com o novo backend NestJS (variáveis de ambiente, rewrites e cliente Socket.IO) e limpeza de rotas legadas.
+- [x] **DEVOPS-01**: Hardening e padronização do `docker-compose.yml` para deploy nativo no Coolify (Traefik, labels, volumes de mídia e healthchecks).
+
+---
+
+### Fase 8: Reestruturação do Monorepo (apps/)
+- [x] **REORG-01**: Reestruturação das aplicações para o diretório `apps/` (`apps/web` e `apps/backend`), atualização de workspaces no `package.json`, adaptação de Dockerfiles, `docker-compose.yml`, scripts de teste e documentação.
+- [x] **DEVOPS-02**: Correção do pipeline de CI/CD (.github/workflows/ci.yml) para a estrutura monorepo apps/

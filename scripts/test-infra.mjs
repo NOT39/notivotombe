@@ -1,97 +1,145 @@
 /**
- * Teste automatizado de auditoria de infraestrutura e borda self-host (BE-10):
- * - Validação do Caddyfile: limite de 55MB, cabeçalhos defensivos e ocultação de Server
- * - Auditoria do docker-compose.yml: isolamento de rede (apenas caddy expõe portas 80/443)
- * - Verificação de rotas reversas (Next.js web:3000 e Socket.IO realtime:3001)
- * - Higiene de segredos e volumes persistentes
+ * Teste automatizado de auditoria de infraestrutura e deployment nativo Coolify / Docker Compose (DEVOPS-01):
+ * - Auditoria do docker-compose.yml: topologia de microserviços, isolamento de rede e profiles legados
+ * - Validação da arquitetura NestJS backend: montagem de volume media, healthcheck e injeção de envs
+ * - Validação do frontend Next.js web: dependências estritas de health, rewrites e healthcheck
+ * - Validação do banco Postgres 16: inicialização de migrations e pg_isready
+ * - Auditoria de Traefik / Coolify: roteamento reverso de HTTP/WS e cabeçalhos defensivos
+ * - Auditoria de Hardening nos Dockerfiles: execução estrita como usuário non-root (node)
+ * - Higiene de segredos (.env.example) e regras do .gitignore
+ * - Validação de documentação de deploy (COOLIFY.md)
  */
 import * as assert from 'node:assert';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 async function runInfraTests() {
-  console.log('[Test BE-10] Iniciando auditoria de infraestrutura self-host e borda...');
+  console.log('[Test DEVOPS-01] Iniciando auditoria de infraestrutura e Docker Compose para Coolify...');
 
   const rootDir = resolve(process.cwd());
-  const caddyfilePath = join(rootDir, 'Caddyfile');
   const composePath = join(rootDir, 'docker-compose.yml');
   const envExamplePath = join(rootDir, '.env.example');
   const gitignorePath = join(rootDir, '.gitignore');
+  const coolifyMdPath = join(rootDir, 'COOLIFY.md');
+  const rootDockerfilePath = join(rootDir, 'Dockerfile');
+  const backendDockerfilePath = join(rootDir, 'apps', 'backend', 'Dockerfile');
 
-  // 1. Auditoria do Caddyfile
-  console.log('[Test BE-10] 1. Validando Caddyfile e cabeçalhos de borda...');
-  assert.ok(existsSync(caddyfilePath), 'Arquivo Caddyfile deve existir na raiz');
-  const caddyContent = readFileSync(caddyfilePath, 'utf8');
-
-  // Validação de limite de 55 MB no request_body
-  assert.ok(
-    /max_size\s+55MB/i.test(caddyContent),
-    'Caddyfile deve definir request_body max_size 55MB para absorver mídias de 50MB + overhead',
-  );
-
-  // Validação de cabeçalhos de segurança obrigatórios
-  const requiredHeaders = [
-    '-Server',
-    'Strict-Transport-Security "max-age=31536000; includeSubDomains"',
-    'X-Content-Type-Options "nosniff"',
-    'X-Frame-Options "DENY"',
-    'Referrer-Policy "no-referrer"',
-    'Permissions-Policy "camera=(self), microphone=(), geolocation=()"',
-  ];
-
-  for (const header of requiredHeaders) {
-    assert.ok(
-      caddyContent.includes(header),
-      `Caddyfile deve conter o cabeçalho defensivo: ${header}`,
-    );
-  }
-
-  // Validação de roteamento reverso
-  assert.ok(
-    caddyContent.includes('reverse_proxy realtime:3001'),
-    'Caddyfile deve encaminhar /socket.io/* para realtime:3001',
-  );
-  assert.ok(
-    caddyContent.includes('reverse_proxy web:3000'),
-    'Caddyfile deve encaminhar rotas padrão para web:3000',
-  );
-
-  // 2. Auditoria do docker-compose.yml
-  console.log('[Test BE-10] 2. Validando isolamento de portas e rede no docker-compose.yml...');
+  // 1. Auditoria do docker-compose.yml
+  console.log('[Test DEVOPS-01] 1. Validando topologia e serviços no docker-compose.yml...');
   assert.ok(existsSync(composePath), 'docker-compose.yml deve existir na raiz');
   const composeContent = readFileSync(composePath, 'utf8');
 
-  // Apenas o serviço 'caddy' pode ter mapeamento de portas públicas no host
-  const lines = composeContent.split('\n');
-  let currentService = null;
-  const servicesWithPorts = [];
-
-  for (const line of lines) {
-    const serviceMatch = line.match(/^  ([a-zA-Z0-9_-]+):$/);
-    if (serviceMatch) {
-      currentService = serviceMatch[1];
-    }
-    if (line.match(/^    ports:$/) && currentService) {
-      servicesWithPorts.push(currentService);
-    }
+  // Checagem de serviços essenciais ativos (topologia consolidada)
+  const requiredServices = ['db:', 'backend:', 'web:'];
+  for (const srv of requiredServices) {
+    assert.ok(composeContent.includes(srv), `docker-compose.yml deve conter o serviço ${srv}`);
   }
 
-  assert.deepStrictEqual(
-    servicesWithPorts,
-    ['caddy'],
-    `Apenas o serviço caddy deve expor portas no host. Serviços com ports: ${servicesWithPorts.join(', ')}`,
+  // Serviços legados devem estar removidos da topologia
+  assert.ok(
+    !composeContent.includes('realtime:'),
+    'Serviço realtime legado deve estar removido do docker-compose.yml',
+  );
+  assert.ok(
+    !composeContent.includes('expirer:'),
+    'Serviço expirer legado deve estar removido do docker-compose.yml',
   );
 
-  // Checagem de isolamento dos serviços internos
+  // 2. Auditoria do serviço backend (NestJS)
+  console.log('[Test DEVOPS-01] 2. Validando conformidade do serviço backend (NestJS)...');
   assert.ok(
-    composeContent.includes('expose:') &&
-      composeContent.includes('"3000"') &&
-      composeContent.includes('"3001"'),
-    'Serviços web e realtime devem utilizar expose: para comunicação interna',
+    composeContent.includes('./apps/backend'),
+    'Serviço backend deve apontar contexto de build para ./apps/backend',
   );
+  assert.ok(
+    composeContent.includes('media:${MEDIA_DIR:-/data/media}'),
+    'Serviço backend deve montar o volume persistente media',
+  );
+  assert.ok(
+    composeContent.includes('AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}'),
+    'Serviço backend deve requerer AUTH_SECRET',
+  );
+  assert.ok(
+    composeContent.includes('MEDIA_DIR: ${MEDIA_DIR:-/data/media}'),
+    'Serviço backend deve injetar MEDIA_DIR',
+  );
+  assert.ok(
+    composeContent.includes('http://127.0.0.1:3001/api/health'),
+    'Healthcheck do backend deve verificar /api/health na porta 3001',
+  );
+
+  // 3. Auditoria do serviço web (Next.js)
+  console.log('[Test DEVOPS-01] 3. Validando dependências e configuração do serviço web (Next.js)...');
+  assert.ok(
+    /web:[\s\S]*?depends_on:[\s\S]*?backend:[\s\S]*?condition:\s*service_healthy/.test(composeContent),
+    'Serviço web deve depender de backend com condition: service_healthy',
+  );
+  assert.ok(
+    /web:[\s\S]*?depends_on:[\s\S]*?db:[\s\S]*?condition:\s*service_healthy/.test(composeContent),
+    'Serviço web deve depender de db com condition: service_healthy',
+  );
+  assert.ok(
+    composeContent.includes('INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:3001}'),
+    'Serviço web deve injetar INTERNAL_API_URL',
+  );
+  assert.ok(
+    composeContent.includes('BACKEND_URL: ${BACKEND_URL:-http://backend:3001}'),
+    'Serviço web deve injetar BACKEND_URL',
+  );
+
+  // 4. Auditoria do banco de dados (db)
+  console.log('[Test DEVOPS-01] 4. Validando banco de dados PostgreSQL 16...');
+  assert.ok(
+    composeContent.includes('postgres:16-alpine'),
+    'Serviço db deve utilizar a imagem postgres:16-alpine',
+  );
+  assert.ok(
+    composeContent.includes('./migrations:/docker-entrypoint-initdb.d:ro'),
+    'Serviço db deve montar migrations para inicialização automática',
+  );
+  assert.ok(
+    composeContent.includes('pg_isready'),
+    'Serviço db deve possuir healthcheck com pg_isready',
+  );
+
+  // 5. Auditoria de Traefik / Coolify e Headers Defensivos
+  console.log('[Test DEVOPS-01] 5. Validando labels Traefik para Coolify e cabeçalhos de segurança...');
+  assert.ok(
+    composeContent.includes('traefik.enable=true'),
+    'Compose deve habilitar labels do Traefik para deploy no Coolify',
+  );
+  assert.ok(
+    composeContent.includes('traefik.http.routers.backend.rule='),
+    'Traefik deve conter router dedicado para o backend',
+  );
+  assert.ok(
+    composeContent.includes('PathPrefix(`/api`)') && composeContent.includes('PathPrefix(`/socket.io`)'),
+    'Router do backend no Traefik deve interceptar /api e /socket.io com WebSocket',
+  );
+  assert.ok(
+    composeContent.includes('traefik.http.routers.backend.priority=100'),
+    'Router do backend deve ter prioridade alta (100) sobre o frontend',
+  );
+  assert.ok(
+    composeContent.includes('traefik.http.routers.web.rule='),
+    'Traefik deve conter router para o serviço web',
+  );
+
+  const securityHeaderDirectives = [
+    'Server=',
+    'X-Content-Type-Options=nosniff',
+    'X-Frame-Options=DENY',
+    'Referrer-Policy=no-referrer',
+  ];
+  for (const directive of securityHeaderDirectives) {
+    assert.ok(
+      composeContent.includes(directive),
+      `Traefik deve configurar cabeçalho de segurança: ${directive}`,
+    );
+  }
 
   // Checagem de volumes obrigatórios
-  const requiredVolumes = ['pgdata:', 'media:', 'caddy_data:', 'caddy_config:'];
+  const requiredVolumes = ['pgdata:', 'media:'];
   for (const vol of requiredVolumes) {
     assert.ok(
       composeContent.includes(vol),
@@ -99,25 +147,62 @@ async function runInfraTests() {
     );
   }
 
-  // 3. Auditoria de Segredos e .env.example
-  console.log('[Test BE-10] 3. Validando higiene de segredos e variáveis...');
+  // 6. Auditoria de Hardening nos Dockerfiles
+  console.log('[Test DEVOPS-01] 6. Validando execução não-root (node) nos Dockerfiles...');
+  assert.ok(existsSync(rootDockerfilePath), 'Dockerfile raiz deve existir');
+  assert.ok(existsSync(backendDockerfilePath), 'apps/backend/Dockerfile deve existir');
+
+  const rootDocker = readFileSync(rootDockerfilePath, 'utf8');
+  const backendDocker = readFileSync(backendDockerfilePath, 'utf8');
+
+  assert.ok(
+    /USER\s+node/.test(rootDocker),
+    'Dockerfile raiz (web) deve configurar USER node no estágio final de execução',
+  );
+  assert.ok(
+    /chown.*node:node/.test(rootDocker),
+    'Dockerfile raiz (web) deve ajustar permissões de diretórios para o usuário node',
+  );
+  assert.ok(
+    /USER\s+node/.test(backendDocker),
+    'backend/Dockerfile deve configurar USER node no estágio final de execução',
+  );
+  assert.ok(
+    /chown.*node:node/.test(backendDocker),
+    'backend/Dockerfile deve ajustar permissões de diretórios para o usuário node',
+  );
+
+  // 7. Auditoria de Segredos e .env.example
+  console.log('[Test DEVOPS-01] 7. Validando higiene de segredos e variáveis no .env.example...');
   assert.ok(existsSync(envExamplePath), '.env.example deve existir');
   const envExample = readFileSync(envExamplePath, 'utf8');
   assert.ok(envExample.includes('POSTGRES_PASSWORD='), 'Deve listar POSTGRES_PASSWORD');
   assert.ok(envExample.includes('AUTH_SECRET='), 'Deve listar AUTH_SECRET');
   assert.ok(envExample.includes('MEDIA_DIR='), 'Deve listar MEDIA_DIR');
+  assert.ok(envExample.includes('DOMAIN='), 'Deve listar DOMAIN');
+  assert.ok(envExample.includes('INTERNAL_API_URL='), 'Deve listar INTERNAL_API_URL');
+  assert.ok(envExample.includes('BACKEND_URL='), 'Deve listar BACKEND_URL');
 
-  // 4. Auditoria do .gitignore
-  console.log('[Test BE-10] 4. Validando regras do .gitignore...');
+  // 8. Auditoria do .gitignore
+  console.log('[Test DEVOPS-01] 8. Validando regras do .gitignore...');
   const gitignoreContent = readFileSync(gitignorePath, 'utf8');
   assert.ok(gitignoreContent.includes('.env'), '.gitignore deve ignorar .env');
   assert.ok(gitignoreContent.includes('/data/'), '.gitignore deve ignorar /data/');
   assert.ok(gitignoreContent.includes('pgdata/'), '.gitignore deve ignorar pgdata/');
 
-  console.log('✅ AUDITORIA DE INFRAESTRUTURA E BORDA CONCLUÍDA COM 100% DE SUCESSO!');
+  // 9. Auditoria do COOLIFY.md
+  console.log('[Test DEVOPS-01] 9. Validando documentação de deploy COOLIFY.md...');
+  assert.ok(existsSync(coolifyMdPath), 'Arquivo COOLIFY.md deve existir na raiz');
+  const coolifyMd = readFileSync(coolifyMdPath, 'utf8');
+  assert.ok(coolifyMd.includes('Coolify'), 'COOLIFY.md deve conter instruções para Coolify');
+  assert.ok(coolifyMd.includes('docker-compose.yml'), 'COOLIFY.md deve referenciar o docker-compose.yml');
+  assert.ok(coolifyMd.includes('AUTH_SECRET'), 'COOLIFY.md deve listar as variáveis requeridas');
+  assert.ok(coolifyMd.includes('Traefik'), 'COOLIFY.md deve explicar o roteamento via Traefik');
+
+  console.log('✅ AUDITORIA DE INFRAESTRUTURA E DOCKER COMPOSE COOLIFY CONCLUÍDA COM 100% DE SUCESSO!');
 }
 
 runInfraTests().catch((err) => {
-  console.error('[Test BE-10] Falha na auditoria de infraestrutura:', err);
+  console.error('[Test DEVOPS-01] Falha na auditoria de infraestrutura:', err);
   process.exit(1);
 });
