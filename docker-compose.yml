@@ -34,7 +34,7 @@ services:
       PORT: "3001"
       NODE_ENV: ${NODE_ENV:-production}
     volumes:
-      - media:/data/media
+      - media:${MEDIA_DIR:-/data/media}
     expose:
       - "3001"
     ports:
@@ -80,7 +80,7 @@ services:
       MEDIA_DIR: ${MEDIA_DIR:-/data/media}
       NODE_ENV: ${NODE_ENV:-production}
     volumes:
-      - media:/data/media
+      - media:${MEDIA_DIR:-/data/media}
     command: ["sh", "-c", "node scripts/migrate.mjs && npm --workspace=apps/web run start"]
     expose:
       - "3000"
