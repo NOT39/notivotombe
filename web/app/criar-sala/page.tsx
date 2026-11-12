@@ -98,7 +98,7 @@ export default function CriarSalaPage() {
       <div className="flex items-center justify-between">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition py-1"
+          className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition py-2 px-2 -ml-2 rounded-lg min-h-[44px]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar ao início</span>

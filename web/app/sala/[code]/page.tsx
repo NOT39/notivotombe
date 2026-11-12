@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useSocket, PresenceUser } from '@/lib/socket';
-import { ConnectionBadge } from '@/components/room/ConnectionBadge';
+import { ConnectionBadge, RoomClosedModal } from '@/components/room';
 import { PresenceList } from '@/components/room/PresenceList';
 import { AdminToolbar } from '@/components/admin/AdminToolbar';
 import { CreateSectionModal } from '@/components/admin/CreateSectionModal';
@@ -32,6 +32,7 @@ import {
 
 export default function SalaLivePage() {
   const params = useParams();
+  const router = useRouter();
   const roomCode =
     typeof params?.code === 'string' ? params.code.toUpperCase() : '';
 
@@ -47,6 +48,10 @@ export default function SalaLivePage() {
   const [userStatus, setUserStatus] = useState<UserChallengeStatus | undefined>(
     undefined,
   );
+
+  // Room closure state (RF-24 / RF-26 / FL-04 / D-06)
+  const [isRoomClosed, setIsRoomClosed] = useState(false);
+  const [closureReason, setClosureReason] = useState<string | null>(null);
 
   // Modals state
   const [isCreateSectionOpen, setIsCreateSectionOpen] = useState(false);
@@ -80,7 +85,13 @@ export default function SalaLivePage() {
   const fetchPendingCount = useCallback(() => {
     if (!roomCode || !canModerate) return;
     fetch(`/api/rooms/${roomCode}/submissions/pending`)
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (res.status === 410 || res.status === 404) {
+          setIsRoomClosed(true);
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((data) => {
         if (data?.submissions) {
           setPendingSubmissionsCount(data.submissions.length);
@@ -93,7 +104,18 @@ export default function SalaLivePage() {
   const refreshSections = useCallback(() => {
     if (!roomCode) return;
     fetch(`/api/rooms/${roomCode}/sections`)
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (res.status === 410 || res.status === 404) {
+          setIsRoomClosed(true);
+          setClosureReason(
+            res.status === 410
+              ? 'Esta câmara ritual expirou após o ciclo de 24 horas e foi consumida pelas trevas (D-06).'
+              : 'Esta câmara ritual foi purgada e não existe mais nos registros.',
+          );
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((data) => {
         if (data?.sections) setSections(data.sections);
       })
@@ -103,7 +125,13 @@ export default function SalaLivePage() {
   const refreshChallenges = useCallback(() => {
     if (!roomCode) return;
     fetch(`/api/rooms/${roomCode}/challenges`)
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (res.status === 410 || res.status === 404) {
+          setIsRoomClosed(true);
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((data) => {
         if (data?.challenges) setChallenges(data.challenges);
         if (data?.userStatus) setUserStatus(data.userStatus);
@@ -126,6 +154,10 @@ export default function SalaLivePage() {
     onPlayerLeft: (player) => {
       console.log(`[Notivotombe] Iniciado deixou a câmara: ${player.userId}`);
     },
+    onRoomClosed: (reason) => {
+      setIsRoomClosed(true);
+      if (reason) setClosureReason(reason);
+    },
   });
 
   const handleCopyLink = () => {
@@ -146,15 +178,36 @@ export default function SalaLivePage() {
     refreshChallenges();
   };
 
+  const handleCloseRoom = async () => {
+    const confirmed = window.confirm(
+      'Tem certeza de que deseja encerrar e expurgar esta câmara ritual agora? Todas as mídias, desafios e participantes serão permanentemente deletados do banco e disco conforme a política de privacidade (D-06).',
+    );
+    if (!confirmed) return;
+
+    try {
+      const res = await fetch(`/api/rooms/${roomCode}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        router.push(`/sala/${roomCode}/encerrada`);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Falha ao encerrar a câmara ritual.');
+      }
+    } catch {
+      alert('Erro de conexão ao encerrar a câmara.');
+    }
+  };
+
   return (
     <div className="flex flex-col gap-5 py-2">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2 border-b border-surface-border/50 pb-3">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition py-1"
+          className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition py-2 px-2 -ml-2 rounded-lg min-h-[44px]"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 text-ritual-flame" />
           <span className="hidden sm:inline">Início</span>
         </Link>
 
@@ -190,7 +243,7 @@ export default function SalaLivePage() {
           <button
             type="button"
             onClick={handleCopyLink}
-            className="btn-secondary py-2 px-3 text-xs flex items-center gap-1.5"
+            className="btn-secondary min-h-[44px] py-2 px-3 text-xs flex items-center gap-1.5"
           >
             {copied ? (
               <>
@@ -214,6 +267,7 @@ export default function SalaLivePage() {
           onOpenCreateChallenge={() => setIsCreateChallengeOpen(true)}
           onOpenManagePlayers={() => setIsManagePlayersOpen(true)}
           onOpenModerationQueue={() => setIsModerationQueueOpen(true)}
+          onCloseRoom={handleCloseRoom}
           pendingSubmissionsCount={pendingSubmissionsCount}
         />
       )}
@@ -227,7 +281,7 @@ export default function SalaLivePage() {
       )}
 
       {/* Connection Error Banner */}
-      {error && (
+      {error && !isRoomClosed && (
         <div className="p-3.5 rounded-xl bg-red-950/40 border border-red-800/80 text-xs text-red-200 flex items-center justify-between gap-2">
           <span>{error}</span>
         </div>
@@ -293,6 +347,13 @@ export default function SalaLivePage() {
           fetchPendingCount();
           refreshChallenges();
         }}
+      />
+
+      {/* Modal de Encerramento e Expurgo da Câmara (FE-08) */}
+      <RoomClosedModal
+        isOpen={isRoomClosed}
+        roomCode={roomCode}
+        reason={closureReason}
       />
     </div>
   );

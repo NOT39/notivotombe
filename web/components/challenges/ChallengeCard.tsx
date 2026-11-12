@@ -335,7 +335,7 @@ export function ChallengeCard({
             <button
               onClick={handleCancelReserve}
               disabled={isLoading}
-              className="flex-1 py-2 px-3 rounded-xl bg-surface-elevated hover:bg-surface-border text-gray-300 hover:text-white text-xs font-semibold border border-surface-border transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+              className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-surface-elevated hover:bg-surface-border text-gray-300 hover:text-white text-xs font-semibold border border-surface-border transition flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               {isLoading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -349,7 +349,7 @@ export function ChallengeCard({
               <button
                 onClick={() => onSubmitProofClick(challenge)}
                 disabled={isLoading}
-                className="flex-1 py-2 px-3 rounded-xl bg-ritual-flame hover:bg-ritual-crimson text-white text-xs font-semibold shadow-md shadow-ritual-flame/20 transition flex items-center justify-center gap-1.5"
+                className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-ritual-flame hover:bg-ritual-crimson text-white text-xs font-semibold shadow-md shadow-ritual-flame/20 transition flex items-center justify-center gap-1.5"
               >
                 <Flame className="w-3.5 h-3.5" />
                 <span>Enviar Prova</span>
@@ -360,7 +360,7 @@ export function ChallengeCard({
 
         {/* Caso 5: Reservado por outro jogador */}
         {isLockedByOther && !isCompleted && !isRejectedForMe && (
-          <div className="w-full py-2 px-3 rounded-xl bg-surface-elevated/70 text-gray-500 text-xs font-medium border border-surface-border flex items-center justify-center gap-1.5 cursor-not-allowed">
+          <div className="w-full min-h-[44px] py-2.5 px-3 rounded-xl bg-surface-elevated/70 text-gray-500 text-xs font-medium border border-surface-border flex items-center justify-center gap-1.5 cursor-not-allowed">
             <Lock className="w-3.5 h-3.5 text-amber-500/60" />
             <span>Trava Atômica: em execução por outro iniciado</span>
           </div>
@@ -381,7 +381,7 @@ export function ChallengeCard({
                 }
               }}
               disabled={isLoading || isBlockedByConcurrency}
-              className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
+              className={`w-full min-h-[44px] py-3 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
                 isBlockedByConcurrency
                   ? 'bg-surface-elevated text-gray-500 border border-surface-border cursor-not-allowed'
                   : 'bg-ritual-flame hover:bg-ritual-crimson text-white shadow-md shadow-ritual-flame/25 active:scale-[0.99]'

@@ -215,7 +215,7 @@ export function SubmissionCard({
                 setRejectionReason('');
               }}
               disabled={isActing || isProcessing}
-              className="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition"
+              className="min-h-[44px] px-3 py-2 rounded-lg text-gray-400 hover:text-white transition flex items-center justify-center"
             >
               Cancelar
             </button>
@@ -223,12 +223,12 @@ export function SubmissionCard({
               type="button"
               onClick={handleRejectClick}
               disabled={isActing || isProcessing}
-              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold flex items-center gap-1.5 transition"
+              className="min-h-[44px] px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold flex items-center justify-center gap-1.5 transition"
             >
               {isActing ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <XCircle className="w-3 h-3" />
+                <XCircle className="w-3.5 h-3.5" />
               )}
               <span>Confirmar Reprovação (D-03)</span>
             </button>
@@ -243,7 +243,7 @@ export function SubmissionCard({
             type="button"
             onClick={handleApproveClick}
             disabled={isActing || isProcessing}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-950/40 disabled:opacity-50"
+            className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-950/40 disabled:opacity-50"
           >
             {isActing ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -257,7 +257,7 @@ export function SubmissionCard({
             type="button"
             onClick={() => setShowRejectForm(true)}
             disabled={isActing || isProcessing}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-surface-elevated hover:bg-rose-950/50 text-gray-300 hover:text-rose-200 text-xs font-bold border border-surface-border hover:border-rose-800 transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+            className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-surface-elevated hover:bg-rose-950/50 text-gray-300 hover:text-rose-200 text-xs font-bold border border-surface-border hover:border-rose-800 transition flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             <XCircle className="w-3.5 h-3.5 text-rose-400" />
             <span>Reprovar...</span>

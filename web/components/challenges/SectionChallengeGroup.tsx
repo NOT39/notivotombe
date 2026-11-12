@@ -43,7 +43,7 @@ export function SectionChallengeGroup({
       {/* Cabeçalho da Seção */}
       <div
         onClick={() => setIsExpanded(!isExpanded)}
-        className="flex items-center justify-between p-3.5 rounded-xl bg-surface-elevated/80 border border-surface-border hover:border-gray-600 transition cursor-pointer select-none"
+        className="flex items-center justify-between p-3.5 rounded-xl bg-surface-elevated/80 border border-surface-border hover:border-gray-600 transition cursor-pointer select-none min-h-[48px]"
       >
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-lg bg-abyss flex items-center justify-center border border-surface-border text-ritual-flame">
@@ -68,7 +68,7 @@ export function SectionChallengeGroup({
         <button
           type="button"
           aria-label={isExpanded ? 'Recolher seção' : 'Expandir seção'}
-          className="text-gray-400 hover:text-white p-1"
+          className="text-gray-400 hover:text-white p-2 min-w-[44px] min-h-[44px] flex items-center justify-center"
         >
           {isExpanded ? (
             <ChevronUp className="w-4 h-4" />

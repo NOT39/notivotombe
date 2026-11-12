@@ -10,6 +10,7 @@ import {
   Shield,
   AlertTriangle,
   Users,
+  Clock,
 } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -36,6 +37,8 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [isExpired, setIsExpired] = useState(false);
+  const [expiredCode, setExpiredCode] = useState('');
 
   useEffect(() => {
     if (defaultCode) {
@@ -79,6 +82,8 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setServerError(null);
+    setIsExpired(false);
+    setExpiredCode('');
 
     if (!validate()) return;
 
@@ -97,8 +102,14 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        if (res.status === 410 || data?.expired) {
+          setIsExpired(true);
+          setExpiredCode(cleanCode);
+        }
         throw new Error(
-          data.message || 'Código de sala incorreto ou senha inválida.',
+          data.error ||
+            data.message ||
+            'Código de sala incorreto ou senha inválida.',
         );
       }
 
@@ -119,7 +130,7 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
       <div className="flex items-center justify-between">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition py-1"
+          className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition py-2 px-2 -ml-2 rounded-lg min-h-[44px]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar ao início</span>
@@ -144,9 +155,21 @@ export const JoinRoomForm: React.FC<JoinRoomFormProps> = ({
 
       {/* Server Error Alert */}
       {serverError && (
-        <div className="p-3.5 rounded-xl bg-red-950/40 border border-red-800/80 text-xs text-red-200 flex items-start gap-2.5">
-          <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-          <span>{serverError}</span>
+        <div className="p-3.5 rounded-xl bg-red-950/40 border border-red-800/80 text-xs text-red-200 flex flex-col gap-2.5">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <span className="leading-relaxed">{serverError}</span>
+          </div>
+
+          {isExpired && expiredCode && (
+            <Link
+              href={`/sala/${expiredCode}/encerrada`}
+              className="mt-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 min-h-[44px] rounded-lg bg-surface hover:bg-surface-elevated text-ritual-flame border border-ritual-flame/40 text-xs font-bold transition"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>Ver Detalhes do Expurgo 24h</span>
+            </Link>
+          )}
         </div>
       )}
 

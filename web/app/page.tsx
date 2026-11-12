@@ -32,7 +32,7 @@ export default function HomePage() {
       <section className="flex flex-col gap-3">
         <Link
           href="/entrar"
-          className="btn-primary w-full flex items-center justify-center gap-2.5 text-base py-4"
+          className="btn-primary w-full min-h-[48px] flex items-center justify-center gap-2.5 text-base py-3.5"
         >
           <LogIn className="w-5 h-5" />
           <span>Entrar com Código da Sala</span>
@@ -40,7 +40,7 @@ export default function HomePage() {
 
         <Link
           href="/criar-sala"
-          className="btn-secondary w-full flex items-center justify-center gap-2.5 text-sm py-3.5"
+          className="btn-secondary w-full min-h-[48px] flex items-center justify-center gap-2.5 text-sm py-3.5"
         >
           <PlusCircle className="w-4 h-4 text-ritual-flame" />
           <span>Criar Nova Sala (Anfitrião)</span>

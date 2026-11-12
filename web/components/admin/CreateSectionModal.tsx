@@ -81,10 +81,10 @@ export const CreateSectionModal: React.FC<CreateSectionModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-gray-400 hover:text-white transition rounded-lg"
+            className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:text-white transition rounded-lg"
             aria-label="Fechar"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 

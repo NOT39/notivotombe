@@ -186,7 +186,7 @@ export function ChallengeBoard({
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
           <button
             onClick={() => setActiveFilter('all')}
-            className={`px-3 py-1.5 rounded-xl font-medium transition shrink-0 ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl font-medium transition shrink-0 flex items-center justify-center ${
               activeFilter === 'all'
                 ? 'bg-ritual-flame text-white shadow-sm'
                 : 'bg-surface-elevated text-gray-400 hover:text-white border border-surface-border'
@@ -197,7 +197,7 @@ export function ChallengeBoard({
 
           <button
             onClick={() => setActiveFilter('available')}
-            className={`px-3 py-1.5 rounded-xl font-medium transition shrink-0 ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl font-medium transition shrink-0 flex items-center justify-center ${
               activeFilter === 'available'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'bg-surface-elevated text-gray-400 hover:text-white border border-surface-border'
@@ -208,7 +208,7 @@ export function ChallengeBoard({
 
           <button
             onClick={() => setActiveFilter('completed')}
-            className={`px-3 py-1.5 rounded-xl font-medium transition shrink-0 ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl font-medium transition shrink-0 flex items-center justify-center ${
               activeFilter === 'completed'
                 ? 'bg-surface-elevated text-emerald-400 border border-emerald-800/80 font-bold'
                 : 'bg-surface-elevated text-gray-400 hover:text-white border border-surface-border'
@@ -219,7 +219,7 @@ export function ChallengeBoard({
 
           <button
             onClick={() => setActiveFilter('individual')}
-            className={`px-3 py-1.5 rounded-xl font-medium transition shrink-0 ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl font-medium transition shrink-0 flex items-center justify-center ${
               activeFilter === 'individual'
                 ? 'bg-ritual-crimson text-white'
                 : 'bg-surface-elevated text-gray-400 hover:text-white border border-surface-border'
@@ -230,7 +230,7 @@ export function ChallengeBoard({
 
           <button
             onClick={() => setActiveFilter('collective')}
-            className={`px-3 py-1.5 rounded-xl font-medium transition shrink-0 ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl font-medium transition shrink-0 flex items-center justify-center ${
               activeFilter === 'collective'
                 ? 'bg-indigo-600 text-white'
                 : 'bg-surface-elevated text-gray-400 hover:text-white border border-surface-border'

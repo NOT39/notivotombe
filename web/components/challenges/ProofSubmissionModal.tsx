@@ -295,7 +295,7 @@ export function ProofSubmissionModal({
           <button
             onClick={onClose}
             disabled={isSubmitting}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-surface-elevated transition disabled:opacity-50"
+            className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-gray-400 hover:text-white hover:bg-surface-elevated transition disabled:opacity-50"
             aria-label="Fechar modal"
           >
             <X className="w-5 h-5" />
@@ -329,7 +329,7 @@ export function ProofSubmissionModal({
                 type="button"
                 onClick={() => setProofType('media')}
                 disabled={isSubmitting}
-                className={`p-3 rounded-xl border text-left transition flex items-center gap-2.5 ${
+                className={`min-h-[48px] p-3 rounded-xl border text-left transition flex items-center gap-2.5 ${
                   proofType === 'media'
                     ? 'border-ritual-flame bg-ritual-flame/10 text-white shadow-sm'
                     : 'border-surface-border bg-surface-elevated text-gray-400 hover:text-white hover:border-gray-600'
@@ -356,7 +356,7 @@ export function ProofSubmissionModal({
                 type="button"
                 onClick={() => setProofType('in_person')}
                 disabled={isSubmitting}
-                className={`p-3 rounded-xl border text-left transition flex items-center gap-2.5 ${
+                className={`min-h-[48px] p-3 rounded-xl border text-left transition flex items-center gap-2.5 ${
                   proofType === 'in_person'
                     ? 'border-ritual-flame bg-ritual-flame/10 text-white shadow-sm'
                     : 'border-surface-border bg-surface-elevated text-gray-400 hover:text-white hover:border-gray-600'
@@ -537,7 +537,7 @@ export function ProofSubmissionModal({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-400 hover:text-white hover:bg-surface-elevated transition disabled:opacity-50"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold text-gray-400 hover:text-white hover:bg-surface-elevated transition disabled:opacity-50"
             >
               Cancelar
             </button>
@@ -548,7 +548,7 @@ export function ProofSubmissionModal({
                 isSubmitting ||
                 (proofType === 'media' && !selectedFile)
               }
-              className="btn-ritual text-xs py-2 px-5 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn-ritual min-h-[44px] text-xs py-2.5 px-5 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (
                 <>

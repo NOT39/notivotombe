@@ -108,10 +108,10 @@ export const ManagePlayersModal: React.FC<ManagePlayersModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-gray-400 hover:text-white transition rounded-lg"
+            className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:text-white transition rounded-lg"
             aria-label="Fechar"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -193,13 +193,13 @@ export const ManagePlayersModal: React.FC<ManagePlayersModalProps> = ({
                             type="button"
                             disabled={isUpdating}
                             onClick={() => handleUpdateRole(user, 'moderator')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-[11px] font-semibold transition disabled:opacity-50"
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-xs font-semibold transition disabled:opacity-50"
                             title="Promover a Carrasco (Moderador com permissão de julgar provas)"
                           >
                             {isUpdating ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
                             ) : (
-                              <ArrowUpCircle className="w-3 h-3" />
+                              <ArrowUpCircle className="w-3.5 h-3.5" />
                             )}
                             <span>Promover</span>
                           </button>
@@ -210,13 +210,13 @@ export const ManagePlayersModal: React.FC<ManagePlayersModalProps> = ({
                             type="button"
                             disabled={isUpdating}
                             onClick={() => handleUpdateRole(user, 'player')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-surface-border bg-surface text-gray-300 hover:text-white hover:bg-surface-elevated text-[11px] font-semibold transition disabled:opacity-50"
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg border border-surface-border bg-surface text-gray-300 hover:text-white hover:bg-surface-elevated text-xs font-semibold transition disabled:opacity-50"
                             title="Retornar a Iniciado (Jogador comum)"
                           >
                             {isUpdating ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
                             ) : (
-                              <ArrowDownCircle className="w-3 h-3" />
+                              <ArrowDownCircle className="w-3.5 h-3.5" />
                             )}
                             <span>Rebaixar</span>
                           </button>
@@ -238,7 +238,7 @@ export const ManagePlayersModal: React.FC<ManagePlayersModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-surface border border-surface-border text-gray-200 hover:text-white transition text-xs font-semibold"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-surface border border-surface-border text-gray-200 hover:text-white transition text-xs font-semibold flex items-center justify-center"
           >
             Concluir
           </button>

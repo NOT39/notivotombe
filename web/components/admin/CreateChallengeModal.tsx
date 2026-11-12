@@ -114,10 +114,10 @@ export const CreateChallengeModal: React.FC<CreateChallengeModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-gray-400 hover:text-white transition rounded-lg"
+            className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:text-white transition rounded-lg"
             aria-label="Fechar"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -212,7 +212,7 @@ export const CreateChallengeModal: React.FC<CreateChallengeModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setType('individual')}
-                  className={`flex flex-col items-start p-3 rounded-xl border text-left transition ${
+                  className={`min-h-[48px] flex flex-col items-start p-3 rounded-xl border text-left transition ${
                     type === 'individual'
                       ? 'border-ritual-crimson bg-ritual-crimson/10 text-white'
                       : 'border-surface-border bg-surface text-gray-400 hover:text-gray-200'
@@ -230,7 +230,7 @@ export const CreateChallengeModal: React.FC<CreateChallengeModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setType('collective')}
-                  className={`flex flex-col items-start p-3 rounded-xl border text-left transition ${
+                  className={`min-h-[48px] flex flex-col items-start p-3 rounded-xl border text-left transition ${
                     type === 'collective'
                       ? 'border-ritual-crimson bg-ritual-crimson/10 text-white'
                       : 'border-surface-border bg-surface text-gray-400 hover:text-gray-200'

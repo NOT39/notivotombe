@@ -45,6 +45,7 @@ export interface UseSocketOptions {
   token?: string;
   onPlayerJoined?: (player: PresenceUser) => void;
   onPlayerLeft?: (player: { userId: string; username?: string }) => void;
+  onRoomClosed?: (reason?: string) => void;
 }
 
 export function useSocket(roomId?: string, options?: UseSocketOptions) {
@@ -79,7 +80,31 @@ export function useSocket(roomId?: string, options?: UseSocketOptions) {
 
     socket.on('connect_error', (err) => {
       setStatus('error');
-      setError(err.message || 'Falha ao conectar ao servidor em tempo real.');
+      const msg = err.message || 'Falha ao conectar ao servidor em tempo real.';
+      setError(msg);
+
+      const lower = msg.toLowerCase();
+      if (
+        lower.includes('expirada') ||
+        lower.includes('não encontrados') ||
+        lower.includes('recusado') ||
+        lower.includes('purged') ||
+        lower.includes('closed')
+      ) {
+        optionsRef.current?.onRoomClosed?.(msg);
+      }
+    });
+
+    socket.on('room:closed', (data?: { reason?: string }) => {
+      optionsRef.current?.onRoomClosed?.(
+        data?.reason || 'Câmara ritual encerrada.',
+      );
+    });
+
+    socket.on('room:expired', (data?: { reason?: string }) => {
+      optionsRef.current?.onRoomClosed?.(
+        data?.reason || 'Câmara ritual expirada após 24h de efemeridade.',
+      );
     });
 
     socket.io.on('reconnect_attempt', () => {

@@ -149,7 +149,7 @@ export function ModerationQueueModal({
               <button
                 onClick={fetchPendingSubmissions}
                 disabled={isLoading}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-surface-elevated transition disabled:opacity-50"
+                className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-gray-400 hover:text-white hover:bg-surface-elevated transition disabled:opacity-50"
                 title="Atualizar fila"
               >
                 <RotateCw
@@ -159,7 +159,7 @@ export function ModerationQueueModal({
 
               <button
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-surface-elevated transition"
+                className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-gray-400 hover:text-white hover:bg-surface-elevated transition"
                 aria-label="Fechar tribunal"
               >
                 <X className="w-5 h-5" />
@@ -169,15 +169,15 @@ export function ModerationQueueModal({
 
           {/* Barra de Ação Superior (Admin Clemency Shortcut) */}
           {isAdmin && (
-            <div className="p-2.5 rounded-xl bg-surface-elevated/70 border border-surface-border flex items-center justify-between text-xs shrink-0">
+            <div className="p-2.5 rounded-xl bg-surface-elevated/70 border border-surface-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs shrink-0">
               <div className="flex items-center gap-2 text-gray-300">
-                <ShieldAlert className="w-4 h-4 text-ritual-gold" />
+                <ShieldAlert className="w-4 h-4 text-ritual-gold shrink-0" />
                 <span>Gestão de Participantes Bloqueados por Reprovação (D-03)</span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsBlockedModalOpen(true)}
-                className="py-1 px-2.5 rounded-lg bg-surface hover:bg-surface-border text-ritual-gold border border-ritual-gold/30 hover:border-ritual-gold/60 text-xs font-semibold transition"
+                className="min-h-[44px] py-2 px-3 rounded-lg bg-surface hover:bg-surface-border text-ritual-gold border border-ritual-gold/30 hover:border-ritual-gold/60 text-xs font-semibold transition flex items-center justify-center shrink-0"
               >
                 Painel de Clemência
               </button>

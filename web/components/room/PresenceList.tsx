@@ -78,7 +78,7 @@ export const PresenceList: React.FC<PresenceListProps> = ({
           <button
             type="button"
             onClick={() => setIsOpen(!isOpen)}
-            className="p-1 text-gray-400 hover:text-white transition"
+            className="p-2 -mr-1 min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:text-white transition rounded-lg"
             aria-label={isOpen ? 'Ocultar presença' : 'Exibir presença'}
           >
             {isOpen ? (

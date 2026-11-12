@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ShieldCheck, Scale, Clock } from 'lucide-react';
+import { ShieldCheck, Scale } from 'lucide-react';
 
 interface ModeratorToolbarProps {
   onOpenModerationQueue: () => void;
@@ -28,7 +28,7 @@ export const ModeratorToolbar: React.FC<ModeratorToolbarProps> = ({
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-xs text-gray-400 leading-snug">
           Você possui autoridade para avaliar e homologar as comprovações dos iniciados.
         </p>
@@ -36,13 +36,13 @@ export const ModeratorToolbar: React.FC<ModeratorToolbarProps> = ({
         <button
           type="button"
           onClick={onOpenModerationQueue}
-          className="btn-ritual py-2 px-3.5 text-xs flex items-center justify-center gap-2 shrink-0 relative shadow-md shadow-ritual-flame/20"
+          className="btn-ritual min-h-[44px] py-2.5 px-4 text-xs flex items-center justify-center gap-2 shrink-0 relative shadow-md shadow-ritual-flame/20"
         >
           <Scale className="w-3.5 h-3.5" />
           <span>Abrir Tribunal</span>
 
           {pendingSubmissionsCount > 0 && (
-            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-white text-ritual-crimson animate-pulse">
+            <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white text-ritual-crimson animate-pulse">
               {pendingSubmissionsCount}
             </span>
           )}

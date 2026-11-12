@@ -59,7 +59,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 p-1 text-gray-400 hover:text-gray-200 transition focus:outline-none"
+              className="absolute right-1 p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:text-gray-200 transition focus:outline-none"
               tabIndex={-1}
               aria-label={showPassword ? 'Ocultar senha' : 'Exibir senha'}
             >

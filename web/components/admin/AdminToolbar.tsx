@@ -1,13 +1,14 @@
 'use client';
 
 import React from 'react';
-import { Crown, Sparkles, Shield, Layers, Scale } from 'lucide-react';
+import { Crown, Sparkles, Shield, Layers, Scale, PowerOff } from 'lucide-react';
 
 interface AdminToolbarProps {
   onOpenCreateSection: () => void;
   onOpenCreateChallenge: () => void;
   onOpenManagePlayers: () => void;
   onOpenModerationQueue?: () => void;
+  onCloseRoom?: () => void;
   pendingSubmissionsCount?: number;
   className?: string;
 }
@@ -17,6 +18,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
   onOpenCreateChallenge,
   onOpenManagePlayers,
   onOpenModerationQueue,
+  onCloseRoom,
   pendingSubmissionsCount = 0,
   className = '',
 }) => {
@@ -38,7 +40,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
         <button
           type="button"
           onClick={onOpenCreateSection}
-          className="btn-secondary py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate"
+          className="btn-secondary min-h-[44px] py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate"
           title="Consagrar uma nova seção no mural"
         >
           <Layers className="w-3.5 h-3.5 text-ritual-flame shrink-0" />
@@ -48,7 +50,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
         <button
           type="button"
           onClick={onOpenCreateChallenge}
-          className="btn-secondary py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate"
+          className="btn-secondary min-h-[44px] py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate"
           title="Decretar um novo desafio ritualístico"
         >
           <Sparkles className="w-3.5 h-3.5 text-ritual-amber shrink-0" />
@@ -58,7 +60,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
         <button
           type="button"
           onClick={onOpenManagePlayers}
-          className="btn-secondary py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate"
+          className="btn-secondary min-h-[44px] py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate"
           title="Promover participantes a moderadores"
         >
           <Shield className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -69,7 +71,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
           <button
             type="button"
             onClick={onOpenModerationQueue}
-            className="btn-secondary py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate border-ritual-flame/40 text-ritual-flame hover:bg-ritual-flame/10"
+            className="btn-secondary min-h-[44px] py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate border-ritual-flame/40 text-ritual-flame hover:bg-ritual-flame/10"
             title="Abrir tribunal de moderação e julgar provas"
           >
             <Scale className="w-3.5 h-3.5 shrink-0" />
@@ -81,8 +83,19 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
             )}
           </button>
         )}
+
+        {onCloseRoom && (
+          <button
+            type="button"
+            onClick={onCloseRoom}
+            className="btn-secondary min-h-[44px] py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate border-red-900/60 text-rose-300 hover:bg-red-950/40 col-span-2 sm:col-span-4"
+            title="Encerrar câmara e expurgar todos os dados e mídias permanentemente"
+          >
+            <PowerOff className="w-3.5 h-3.5 shrink-0 text-rose-400" />
+            <span className="truncate">Encerrar Rito e Expurgar Câmara (D-06)</span>
+          </button>
+        )}
       </div>
     </div>
   );
 };
-
