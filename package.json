@@ -15,6 +15,7 @@
     "test": "npm --workspace=web test --if-present && npm --workspace=realtime test --if-present",
     "db:migrate": "node scripts/migrate.mjs",
     "test:schema": "node scripts/test-schema.mjs",
+    "test:auth": "node scripts/test-auth.mjs",
     "expire": "node scripts/expire.mjs"
   },
   "dependencies": {
