@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
 import * as dotenv from 'dotenv';
 import { AppModule } from './app.module';
 
@@ -9,6 +10,9 @@ dotenv.config();
 async function bootstrap() {
   const logger = new Logger('NotivotombeBackend');
   const app = await NestFactory.create(AppModule);
+
+  // Parser de cookies HttpOnly
+  app.use(cookieParser());
 
   // Habilita graceful shutdown hooks
   app.enableShutdownHooks();
