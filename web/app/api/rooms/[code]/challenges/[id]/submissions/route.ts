@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import type { ProofType } from '@/types/database';
+import { notifyRealtime } from '@/lib/realtime-notify';
 
 export const dynamic = 'force-dynamic';
 
@@ -153,6 +154,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         return NextResponse.json({ error: 'Câmara ritual expirada.' }, { status: 410 });
       }
 
+      // Regra FE-09: Apenas jogadores podem submeter comprovações de desafios
+      if (session.role !== 'player') {
+        return NextResponse.json(
+          { error: 'Apenas jogadores podem submeter comprovações de desafios.' },
+          { status: 403 },
+        );
+      }
+
       // 2. Regra D-03 / D-07: Usuário rejeitado fica bloqueado até liberação pelo Admin
       const rejectionCheck = await client.query(
         `SELECT 1 FROM challenge_rejections WHERE challenge_id = $1 AND user_id = $2`,
@@ -256,6 +265,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
 
       await client.query('COMMIT');
+
+      notifyRealtime(room.id, 'submission:created', {
+        challengeId,
+        submissionId: insertSubRes.rows[0].id,
+        userId: session.userId,
+      }).catch(() => {});
 
       return NextResponse.json(
         {

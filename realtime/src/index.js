@@ -45,6 +45,39 @@ export function createRealtimeServer(customDatabaseUrl) {
       res.end(JSON.stringify({ status: 'ok', uptime: process.uptime() }));
       return;
     }
+
+    // Endpoint interno de broadcast para sincronização atômica em tempo real
+    if (req.method === 'POST' && (req.url === '/broadcast' || req.url === '/api/broadcast')) {
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+      });
+      req.on('end', () => {
+        try {
+          const parsed = JSON.parse(body || '{}');
+          const { roomId, event, payload } = parsed;
+          if (roomId) {
+            const eventName = event || 'room:state_update';
+            if (event && event !== 'room:state_update') {
+              io.to(roomId).emit(event, payload || {});
+            }
+            io.to(roomId).emit('room:state_update', {
+              type: eventName,
+              roomId,
+              payload: payload || {},
+              timestamp: new Date().toISOString(),
+            });
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true }));
+        } catch (e) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Payload de broadcast inválido' }));
+        }
+      });
+      return;
+    }
+
     res.writeHead(404);
     res.end();
   });
@@ -179,7 +212,7 @@ export function createRealtimeServer(customDatabaseUrl) {
     socket.on('room:state_change', (payload) => {
       if (payload && typeof payload === 'object') {
         const eventType = typeof payload.type === 'string' ? payload.type : 'state:updated';
-        io.to(roomId).emit('room:state_update', {
+        const data = {
           ...payload,
           type: eventType,
           roomId, // Força o roomId autenticado da sessão, impedindo spoofing
@@ -187,7 +220,11 @@ export function createRealtimeServer(customDatabaseUrl) {
           actorId: userId,
           actorUsername: username,
           actorRole: role,
-        });
+        };
+        io.to(roomId).emit('room:state_update', data);
+        if (eventType !== 'state:updated') {
+          io.to(roomId).emit(eventType, data);
+        }
       }
     });
 

@@ -45,6 +45,7 @@ export interface UseSocketOptions {
   onPlayerJoined?: (player: PresenceUser) => void;
   onPlayerLeft?: (player: { userId: string; username?: string }) => void;
   onRoomClosed?: (reason?: string) => void;
+  onStateUpdate?: (data: any) => void;
 }
 
 export function useSocket(roomId?: string, options?: UseSocketOptions) {
@@ -137,6 +138,21 @@ export function useSocket(roomId?: string, options?: UseSocketOptions) {
       },
     );
 
+    // Eventos de sincronização de estado em tempo real
+    const handleStateUpdate = (payload: any) => {
+      optionsRef.current?.onStateUpdate?.(payload);
+    };
+
+    socket.on('room:state_update', handleStateUpdate);
+    socket.on('challenge:created', handleStateUpdate);
+    socket.on('challenge:updated', handleStateUpdate);
+    socket.on('section:created', handleStateUpdate);
+    socket.on('section:deleted', handleStateUpdate);
+    socket.on('submission:created', handleStateUpdate);
+    socket.on('submission:reviewed', handleStateUpdate);
+    socket.on('member:promoted', handleStateUpdate);
+    socket.on('member:demoted', handleStateUpdate);
+
     socket.connect();
 
     return () => {
@@ -146,11 +162,18 @@ export function useSocket(roomId?: string, options?: UseSocketOptions) {
     };
   }, [roomId, options?.token]);
 
+  const emitStateChange = (payload: any = {}) => {
+    if (socketRef.current && socketRef.current.connected) {
+      socketRef.current.emit('room:state_change', payload);
+    }
+  };
+
   return {
     socket: socketRef.current,
     status,
     isConnected: status === 'connected',
     error,
     presenceList,
+    emitStateChange,
   };
 }

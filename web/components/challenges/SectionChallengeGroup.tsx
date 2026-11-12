@@ -17,6 +17,8 @@ interface SectionChallengeGroupProps {
   onReserveSuccess?: (challengeId: string) => void;
   onCancelReserveSuccess?: (challengeId: string) => void;
   onSubmitProofClick?: (challenge: ChallengeWithDetails) => void;
+  onDeleteChallenge?: (challengeId: string) => void;
+  onViewReward?: (challenge: ChallengeWithDetails) => void;
   defaultExpanded?: boolean;
 }
 
@@ -32,6 +34,8 @@ export function SectionChallengeGroup({
   onReserveSuccess,
   onCancelReserveSuccess,
   onSubmitProofClick,
+  onDeleteChallenge,
+  onViewReward,
   defaultExpanded = true,
 }: SectionChallengeGroupProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
@@ -103,6 +107,8 @@ export function SectionChallengeGroup({
                   onReserveSuccess={onReserveSuccess}
                   onCancelReserveSuccess={onCancelReserveSuccess}
                   onSubmitProofClick={onSubmitProofClick}
+                  onDeleteChallenge={onDeleteChallenge}
+                  onViewReward={onViewReward}
                 />
               ))}
             </div>

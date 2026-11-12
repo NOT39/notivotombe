@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
+import { notifyRealtime } from '@/lib/realtime-notify';
 
 export const dynamic = 'force-dynamic';
 
@@ -157,6 +158,13 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
         await client.query('COMMIT');
 
+        notifyRealtime(room.id, 'submission:reviewed', {
+          submissionId: submission.id,
+          challengeId: challenge.id,
+          action: 'approve',
+          status: 'approved',
+        }).catch(() => {});
+
         return NextResponse.json({
           message: 'Submissão aprovada com sucesso.',
           status: 'approved',
@@ -194,6 +202,13 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         );
 
         await client.query('COMMIT');
+
+        notifyRealtime(room.id, 'submission:reviewed', {
+          submissionId: submission.id,
+          challengeId: challenge.id,
+          action: 'reject',
+          status: 'rejected',
+        }).catch(() => {});
 
         return NextResponse.json({
           message:

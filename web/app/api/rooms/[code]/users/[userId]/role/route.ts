@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
+import { notifyRealtime } from '@/lib/realtime-notify';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,6 +69,11 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
           { status: 404 },
         );
       }
+
+      notifyRealtime(room.id, role === 'moderator' ? 'member:promoted' : 'member:demoted', {
+        userId: targetUserId,
+        role,
+      }).catch(() => {});
 
       return NextResponse.json({
         success: true,

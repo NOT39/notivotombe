@@ -31,6 +31,8 @@ interface ChallengeBoardProps {
   onOpenCreateSection?: () => void;
   onOpenCreateChallenge?: () => void;
   onSubmitProofClick?: (challenge: ChallengeWithDetails) => void;
+  onDeleteChallenge?: (challengeId: string) => void;
+  onViewReward?: (challenge: ChallengeWithDetails) => void;
 }
 
 type FilterType = 'all' | 'available' | 'completed' | 'individual' | 'collective';
@@ -47,6 +49,8 @@ export function ChallengeBoard({
   onOpenCreateSection,
   onOpenCreateChallenge,
   onSubmitProofClick,
+  onDeleteChallenge,
+  onViewReward,
 }: ChallengeBoardProps) {
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [submissionChallenge, setSubmissionChallenge] =
@@ -138,7 +142,7 @@ export function ChallengeBoard({
       </div>
 
       {/* Banner de Submissão Pendente de Julgamento */}
-      {userStatus?.hasPendingSubmission && (
+      {currentUserRole === 'player' && userStatus?.hasPendingSubmission && (
         <div className="p-4 bg-intention-deep/40 border border-intention-crimson flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Clock className="w-5 h-5 text-intention-arterial animate-spin shrink-0" />
@@ -155,7 +159,7 @@ export function ChallengeBoard({
       )}
 
       {/* Banner de Reserva Ativa do Jogador */}
-      {userLockedChallenge && !userStatus?.hasPendingSubmission && (
+      {currentUserRole === 'player' && userLockedChallenge && !userStatus?.hasPendingSubmission && (
         <div className="p-4 bg-charcoal border border-intention-crimson flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_0_18px_rgba(220,38,38,0.3)]">
           <div className="flex items-center gap-2.5">
             <Clock className="w-5 h-5 text-intention-flesh animate-pulse shrink-0" />
@@ -300,6 +304,8 @@ export function ChallengeBoard({
                 onReserveSuccess={onRefresh}
                 onCancelReserveSuccess={onRefresh}
                 onSubmitProofClick={handleProofClick}
+                onDeleteChallenge={onDeleteChallenge}
+                onViewReward={onViewReward}
               />
             );
           })}
@@ -320,6 +326,8 @@ export function ChallengeBoard({
                 onReserveSuccess={onRefresh}
                 onCancelReserveSuccess={onRefresh}
                 onSubmitProofClick={handleProofClick}
+                onDeleteChallenge={onDeleteChallenge}
+                onViewReward={onViewReward}
               />
             ))}
           </div>

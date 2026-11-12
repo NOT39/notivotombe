@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
+import { notifyRealtime } from '@/lib/realtime-notify';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,6 +74,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         activeLockedChallengeId: null as string | null,
       };
 
+      let myApprovedSubmissions: any[] = [];
+
       if (session?.userId && session.roomId === room.id) {
         const pendingRes = await client.query(
           `SELECT challenge_id FROM submissions WHERE user_id = $1 AND room_id = $2 AND status = 'pending' LIMIT 1`,
@@ -90,9 +93,20 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         if (lockRes.rows.length > 0) {
           userStatus.activeLockedChallengeId = lockRes.rows[0].challenge_id;
         }
+
+        const approvedRes = await client.query(
+          `SELECT s.id, s.challenge_id, s.proof_type, s.created_at,
+                  c.title AS challenge_title, c.reward AS reward_decree
+             FROM submissions s
+             JOIN challenges c ON c.id = s.challenge_id
+            WHERE s.user_id = $1 AND s.room_id = $2 AND s.status = 'approved'
+            ORDER BY s.updated_at DESC`,
+          [session.userId, room.id],
+        );
+        myApprovedSubmissions = approvedRes.rows;
       }
 
-      return NextResponse.json({ challenges: rows, userStatus });
+      return NextResponse.json({ challenges: rows, userStatus, myApprovedSubmissions });
     } finally {
       client.release();
     }
@@ -173,6 +187,10 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
          RETURNING id, room_id, section_id, title, description, type, reward, status, created_at`,
         [room.id, sectionId, trimmedTitle, trimmedDesc, challengeType, trimmedReward],
       );
+
+      notifyRealtime(room.id, 'challenge:created', {
+        challenge: rows[0],
+      }).catch(() => {});
 
       return NextResponse.json({ challenge: rows[0] }, { status: 201 });
     } finally {

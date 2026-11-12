@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
+import { notifyRealtime } from '@/lib/realtime-notify';
 
 export const dynamic = 'force-dynamic';
 
@@ -97,6 +98,10 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
          RETURNING id, room_id, title, order_index, created_at`,
         [room.id, trimmedTitle, order],
       );
+
+      notifyRealtime(room.id, 'section:created', {
+        section: rows[0],
+      }).catch(() => {});
 
       return NextResponse.json({ section: rows[0] }, { status: 201 });
     } finally {

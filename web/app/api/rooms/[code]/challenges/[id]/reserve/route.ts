@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
+import { notifyRealtime } from '@/lib/realtime-notify';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,6 +62,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
       if (new Date(room.expires_at).getTime() < Date.now()) {
         return NextResponse.json({ error: 'Câmara ritual expirada.' }, { status: 410 });
+      }
+
+      // Regra FE-09: Apenas jogadores podem reservar ou disputar provações
+      if (session.role !== 'player') {
+        return NextResponse.json(
+          { error: 'Apenas jogadores podem reservar ou disputar provações.' },
+          { status: 403 },
+        );
       }
 
       // 2. Regra D-03 / D-07: Usuário rejeitado fica bloqueado até liberação pelo Admin
@@ -203,6 +212,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
         await client.query('COMMIT');
 
+        notifyRealtime(room.id, 'challenge:updated', {
+          challengeId,
+          type: 'individual',
+          action: 'reserved',
+        }).catch(() => {});
+
         return NextResponse.json(
           {
             message: 'Desafio individual reservado com sucesso.',
@@ -314,6 +329,11 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       );
 
       await client.query('COMMIT');
+
+      notifyRealtime(room.id, 'challenge:updated', {
+        challengeId,
+        action: 'reserve_released',
+      }).catch(() => {});
 
       return NextResponse.json({
         message: 'Reserva do desafio liberada com sucesso.',

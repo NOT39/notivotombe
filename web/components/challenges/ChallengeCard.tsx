@@ -15,6 +15,7 @@ import {
   XCircle,
   Clock,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 
 interface ChallengeCardProps {
@@ -28,6 +29,8 @@ interface ChallengeCardProps {
   onReserveSuccess?: (challengeId: string) => void;
   onCancelReserveSuccess?: (challengeId: string) => void;
   onSubmitProofClick?: (challenge: ChallengeWithDetails) => void;
+  onDeleteChallenge?: (challengeId: string) => void;
+  onViewReward?: (challenge: ChallengeWithDetails) => void;
 }
 
 export function ChallengeCard({
@@ -41,10 +44,16 @@ export function ChallengeCard({
   onReserveSuccess,
   onCancelReserveSuccess,
   onSubmitProofClick,
+  onDeleteChallenge,
+  onViewReward,
 }: ChallengeCardProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const isAdmin = currentUserRole === 'admin';
+  const isPlayer = currentUserRole === 'player';
+  const canContest = isPlayer;
 
   const isIndividual = challenge.type === 'individual';
   const isCompleted = challenge.status === 'completed';
@@ -78,6 +87,7 @@ export function ChallengeCard({
     (hasOtherReservation || userHasPendingSubmission);
 
   const handleReserve = async () => {
+    if (!canContest) return;
     setIsLoading(true);
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -233,7 +243,19 @@ export function ChallengeCard({
           </span>
         </div>
 
-        <div>{renderStatusBadge()}</div>
+        <div className="flex items-center gap-2">
+          {renderStatusBadge()}
+          {isAdmin && onDeleteChallenge && (
+            <button
+              type="button"
+              onClick={() => onDeleteChallenge(challenge.id)}
+              title="Excluir desafio"
+              className="p-1 text-intention-crimson hover:text-bone-aged hover:bg-intention-crimson/20 transition rounded"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Conteúdo Principal: Título e Descrição */}
@@ -309,20 +331,41 @@ export function ChallengeCard({
       <div className="pt-2 flex flex-wrap items-center gap-2">
         {/* Caso 1: Desafio concluído */}
         {isCompleted && (
-          <div className="w-full py-2 text-center text-xs font-bold uppercase tracking-wider text-emerald-400/80 bg-void/60 border border-emerald-950">
-            Provação Consagrada e Cumprida
+          <div className="w-full space-y-2">
+            <div className="w-full py-2 text-center text-xs font-bold uppercase tracking-wider text-emerald-400/80 bg-void/60 border border-emerald-950">
+              Provação Consagrada e Cumprida
+            </div>
+            {onViewReward && challenge.reward && (
+              <button
+                type="button"
+                onClick={() => onViewReward(challenge)}
+                className="w-full py-2 px-3 visceral-btn text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5"
+              >
+                <Gift className="w-3.5 h-3.5" />
+                <span>Ver Recompensa</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Caso FE-09: Administrador ou Moderador visualizando provação (bloqueados de participar) */}
+        {!canContest && !isCompleted && (
+          <div className="w-full bg-void/70 text-center text-xs text-bone-muted/70 border border-intention-deep/40 py-2.5 px-3 uppercase tracking-wider rounded-xl font-mono">
+            {currentUserRole === 'admin'
+              ? 'Visualização de Administrador'
+              : 'Visualização de Moderador'}
           </div>
         )}
 
         {/* Caso 2: Bloqueado por rejeição */}
-        {isRejectedForMe && !isCompleted && (
+        {canContest && isRejectedForMe && !isCompleted && (
           <div className="w-full py-2 text-center text-xs font-bold uppercase tracking-wider text-intention-flesh/80 bg-void/60 border border-red-950">
             Acesso Selado ao Iniciado
           </div>
         )}
 
         {/* Caso 3: Prova submetida aguardando julgamento */}
-        {isPendingReviewForMe && !isCompleted && (
+        {canContest && isPendingReviewForMe && !isCompleted && (
           <div className="w-full py-2.5 px-3 bg-intention-deep/50 text-bone-aged text-xs font-bold uppercase tracking-wider border border-intention-crimson flex items-center justify-center gap-2">
             <Clock className="w-4 h-4 text-intention-arterial animate-spin" />
             <span>Aguardando Decreto dos Juízes</span>
@@ -330,7 +373,7 @@ export function ChallengeCard({
         )}
 
         {/* Caso 4: Reservado pelo usuário atual (aguardando envio de prova) */}
-        {isLockedByMe && !isCompleted && !isPendingReviewForMe && (
+        {canContest && isLockedByMe && !isCompleted && !isPendingReviewForMe && (
           <div className="w-full flex items-center gap-2">
             <button
               onClick={handleCancelReserve}
@@ -359,7 +402,7 @@ export function ChallengeCard({
         )}
 
         {/* Caso 5: Reservado por outro jogador */}
-        {isLockedByOther && !isCompleted && !isRejectedForMe && (
+        {canContest && isLockedByOther && !isCompleted && !isRejectedForMe && (
           <div className="w-full min-h-[44px] py-2.5 px-3 bg-void/90 text-bone-muted/60 text-xs font-mono border border-intention-deep/40 flex items-center justify-center gap-1.5 cursor-not-allowed">
             <Lock className="w-3.5 h-3.5 text-intention-crimson" />
             <span>Trava Atômica: em execução por outro iniciado</span>
@@ -367,7 +410,8 @@ export function ChallengeCard({
         )}
 
         {/* Caso 6: Disponível para reserva ou envio coletivo */}
-        {!isCompleted &&
+        {canContest &&
+          !isCompleted &&
           !isRejectedForMe &&
           !isLockedByMe &&
           !isLockedByOther &&
