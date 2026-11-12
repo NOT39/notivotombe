@@ -14,14 +14,17 @@ async function testSchemaConstraints() {
   const client = await pool.connect();
 
   try {
-    // 1. Criação de Sala
+    await client.query('BEGIN');
+
+    // 1. Criação de Sala com código aleatório para garantir idempotência em múltiplas execuções
+    const randomCode = 'T_' + Math.random().toString(36).substring(2, 8).toUpperCase();
     const roomRes = await client.query(
       `INSERT INTO rooms (code, title) VALUES ($1, $2) RETURNING *`,
-      ['FESTA1', 'Câmara Ritual da Festa'],
+      [randomCode, 'Câmara Ritual da Festa'],
     );
     const room = roomRes.rows[0];
     assert.ok(room.id, 'Sala deve possuir id UUID');
-    assert.strictEqual(room.code, 'FESTA1');
+    assert.strictEqual(room.code, randomCode);
 
     // 2. Unicidade de Usuário por Sala (case-insensitive)
     const userRes = await client.query(
@@ -91,7 +94,15 @@ async function testSchemaConstraints() {
     }
     assert.strictEqual(mediaConstraintBlocked, true, 'Constraint de mídia obrigatória funcionando');
 
+    // Desfaz as alterações do teste para manter o banco limpo e garantir idempotência
+    await client.query('ROLLBACK');
+
     console.log('✅ TODAS AS CONSTRAINTS E REGRAS DO SCHEMA POSTGRESQL FORAM VALIDADAS COM SUCESSO!');
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {}
+    throw err;
   } finally {
     client.release();
     await pool.end();
