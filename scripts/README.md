@@ -1,3 +1,7 @@
 # Diretório de Scripts e Utilitários de Infraestrutura
 
-- `expire.mjs`: Script periódico que identifica salas expiradas por inatividade e expurga os registros no banco de dados e arquivos de mídia em disco (`MEDIA_DIR`).
+Este diretório contém exclusivamente scripts operacionais e utilitários de infraestrutura:
+
+- `migrate.mjs`: Runner nativo de migrações SQL idempotentes para o banco de dados PostgreSQL.
+
+> Nota: A suíte de testes automatizados (`test-*.mjs`) foi segregada no diretório `/tests`.

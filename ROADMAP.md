@@ -7,7 +7,8 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
   - `web/`: Aplicação Next.js (Frontend React, Tailwind CSS e proxy rewrites para o backend).
   - `backend/`: Serviço modular NestJS v12 (REST endpoints, autenticação Argon2id, módulos de câmaras, usuários, seções, desafios com trava atômica `FOR UPDATE`, upload/streaming de mídia, WebSockets em tempo real e expurgo agendado de 24h).
   - `docker-compose.yml`: Topologia com 3 serviços essenciais (`db`, `backend`, `web`), volumes persistentes (`pgdata`, `media`) e labels Traefik configuradas para deploy no Coolify.
-  - `scripts/`: Suíte automatizada de testes e migrações do banco de dados.
+  - `scripts/`: Scripts operacionais e migrações SQL nativas (`migrate.mjs`).
+  - `tests/`: Suíte automatizada de testes de integração, infraestrutura e conformidade (`node:assert`).
 
 ---
 
@@ -64,3 +65,4 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 ### Fase 8: Reestruturação do Monorepo (apps/)
 - [x] **REORG-01**: Reestruturação das aplicações para o diretório `apps/` (`apps/web` e `apps/backend`), atualização de workspaces no `package.json`, adaptação de Dockerfiles, `docker-compose.yml`, scripts de teste e documentação.
 - [x] **DEVOPS-02**: Correção do pipeline de CI/CD (.github/workflows/ci.yml) para a estrutura monorepo apps/
+- [x] **REORG-02**: Segregação de testes automatizados na pasta tests/ e preservação de scripts operacionais em scripts/

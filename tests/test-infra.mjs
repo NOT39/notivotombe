@@ -199,6 +199,16 @@ async function runInfraTests() {
   assert.ok(coolifyMd.includes('AUTH_SECRET'), 'COOLIFY.md deve listar as variáveis requeridas');
   assert.ok(coolifyMd.includes('Traefik'), 'COOLIFY.md deve explicar o roteamento via Traefik');
 
+  // 10. Auditoria de Segregação de Testes (REORG-02)
+  console.log('[Test REORG-02] 10. Validando segregação entre scripts/ e tests/...');
+  const testsDirPath = join(rootDir, 'tests');
+  const scriptsDirPath = join(rootDir, 'scripts');
+  assert.ok(existsSync(testsDirPath), 'Diretório tests/ deve existir na raiz');
+  assert.ok(existsSync(scriptsDirPath), 'Diretório scripts/ deve existir na raiz');
+  assert.ok(existsSync(join(scriptsDirPath, 'migrate.mjs')), 'scripts/migrate.mjs deve existir');
+  assert.ok(!existsSync(join(scriptsDirPath, 'test-infra.mjs')), 'scripts/test-infra.mjs não deve existir em scripts/');
+  assert.ok(existsSync(join(testsDirPath, 'test-infra.mjs')), 'tests/test-infra.mjs deve existir em tests/');
+
   console.log('✅ AUDITORIA DE INFRAESTRUTURA E DOCKER COMPOSE COOLIFY CONCLUÍDA COM 100% DE SUCESSO!');
 }
 

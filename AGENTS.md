@@ -30,7 +30,7 @@ Repositório Oficial: `/home/pye/Projetos/notivotombe`
 2. **Tarefas Atômicas**: Cada desenvolvedor só pode ter 1 tarefa em aberto por vez.
 3. **Fluxo de PR**:
    - Dev cria branch `feature/<nome-tarefa>`.
-   - Conclui a tarefa e roda testes.
+   - Conclui a tarefa e roda testes em `tests/` (`npm run test:infra`, `npm run test:integration`).
    - Commita com trailer obrigatório:
      `Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>`
    - Notifica Revisor de Código e Segurança de Código diretamente.
