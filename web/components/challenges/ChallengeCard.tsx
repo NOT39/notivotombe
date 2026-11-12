@@ -23,6 +23,7 @@ interface ChallengeCardProps {
   currentUserId?: string;
   currentUserRole?: UserRole;
   userHasPendingSubmission?: boolean;
+  userPendingChallengeId?: string | null;
   userActiveLockedChallengeId?: string | null;
   onReserveSuccess?: (challengeId: string) => void;
   onCancelReserveSuccess?: (challengeId: string) => void;
@@ -35,6 +36,7 @@ export function ChallengeCard({
   currentUserId,
   currentUserRole,
   userHasPendingSubmission = false,
+  userPendingChallengeId = null,
   userActiveLockedChallengeId = null,
   onReserveSuccess,
   onCancelReserveSuccess,
@@ -47,6 +49,13 @@ export function ChallengeCard({
   const isIndividual = challenge.type === 'individual';
   const isCompleted = challenge.status === 'completed';
   const isRejectedForMe = Boolean(challenge.is_rejected);
+
+  // Submissão pendente de julgamento para este desafio
+  const isPendingReviewForMe =
+    userPendingChallengeId === challenge.id ||
+    (userHasPendingSubmission &&
+      challenge.status === 'locked' &&
+      challenge.locked_by_user_id === currentUserId);
 
   // Trava atômica (D-02)
   const isLocked = challenge.status === 'locked';
@@ -64,7 +73,9 @@ export function ChallengeCard({
     userActiveLockedChallengeId !== challenge.id;
 
   const isBlockedByConcurrency =
-    !isLockedByMe && !isCompleted && (hasOtherReservation || userHasPendingSubmission);
+    !isLockedByMe &&
+    !isCompleted &&
+    (hasOtherReservation || userHasPendingSubmission);
 
   const handleReserve = async () => {
     setIsLoading(true);
@@ -149,6 +160,15 @@ export function ChallengeCard({
       );
     }
 
+    if (isPendingReviewForMe) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-950/90 text-amber-300 border border-amber-500/80 animate-pulse">
+          <Clock className="w-3 h-3 text-amber-400" />
+          Aguardando Julgamento
+        </span>
+      );
+    }
+
     if (isLockedByMe) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-950/80 text-amber-300 border border-amber-500/80 animate-pulse">
@@ -179,6 +199,7 @@ export function ChallengeCard({
   const getCardBorderStyle = () => {
     if (isCompleted) return 'border-emerald-900/40 opacity-75 bg-void/60';
     if (isRejectedForMe) return 'border-rose-900/50 bg-rose-950/10';
+    if (isPendingReviewForMe) return 'border-amber-500/80 bg-amber-950/20 shadow-lg shadow-amber-950/40';
     if (isLockedByMe) return 'border-amber-500/70 bg-amber-950/20 shadow-lg shadow-amber-950/30';
     if (isLockedByOther) return 'border-surface-border opacity-85 bg-abyss/60';
     return 'border-surface-border hover:border-gray-600 bg-surface';
@@ -255,6 +276,16 @@ export function ChallengeCard({
         </div>
       )}
 
+      {/* Alerta de Submissão Pendente de Julgamento (RF-18) */}
+      {isPendingReviewForMe && !isCompleted && (
+        <p className="text-[11px] text-amber-300 leading-tight bg-amber-950/40 p-2.5 rounded-lg border border-amber-800/60 flex items-start gap-1.5">
+          <Clock className="w-3.5 h-3.5 text-ritual-flame shrink-0 mt-0.5" />
+          <span>
+            Sua comprovação foi submetida com sucesso e aguarda julgamento dos moderadores. Novos envios e reservas permanecem bloqueados enquanto a análise estiver pendente (RF-18).
+          </span>
+        </p>
+      )}
+
       {/* Alerta de Bloqueio por Rejeição (D-03/D-07) */}
       {isRejectedForMe && (
         <p className="text-[11px] text-rose-300/90 leading-tight italic bg-rose-950/30 p-2 rounded-lg border border-rose-900/40">
@@ -263,7 +294,7 @@ export function ChallengeCard({
       )}
 
       {/* Alerta de Trava de Concorrência (RF-18) */}
-      {isBlockedByConcurrency && !isRejectedForMe && (
+      {isBlockedByConcurrency && !isRejectedForMe && !isPendingReviewForMe && (
         <p className="text-[10px] text-amber-400/80 leading-tight bg-amber-950/20 p-2 rounded-lg border border-amber-900/30 flex items-center gap-1.5">
           <Clock className="w-3 h-3 shrink-0" />
           <span>
@@ -290,8 +321,16 @@ export function ChallengeCard({
           </div>
         )}
 
-        {/* Caso 3: Reservado pelo usuário atual */}
-        {isLockedByMe && !isCompleted && (
+        {/* Caso 3: Prova submetida aguardando julgamento */}
+        {isPendingReviewForMe && !isCompleted && (
+          <div className="w-full py-2.5 px-3 rounded-xl bg-amber-950/40 text-amber-300 text-xs font-semibold border border-amber-600/60 flex items-center justify-center gap-2">
+            <Clock className="w-4 h-4 text-ritual-flame animate-spin" />
+            <span>Aguardando Julgamento dos Moderadores</span>
+          </div>
+        )}
+
+        {/* Caso 4: Reservado pelo usuário atual (aguardando envio de prova) */}
+        {isLockedByMe && !isCompleted && !isPendingReviewForMe && (
           <div className="w-full flex items-center gap-2">
             <button
               onClick={handleCancelReserve}
@@ -319,7 +358,7 @@ export function ChallengeCard({
           </div>
         )}
 
-        {/* Caso 4: Reservado por outro jogador */}
+        {/* Caso 5: Reservado por outro jogador */}
         {isLockedByOther && !isCompleted && !isRejectedForMe && (
           <div className="w-full py-2 px-3 rounded-xl bg-surface-elevated/70 text-gray-500 text-xs font-medium border border-surface-border flex items-center justify-center gap-1.5 cursor-not-allowed">
             <Lock className="w-3.5 h-3.5 text-amber-500/60" />
@@ -327,32 +366,44 @@ export function ChallengeCard({
           </div>
         )}
 
-        {/* Caso 5: Disponível para reserva */}
-        {!isCompleted && !isRejectedForMe && !isLockedByMe && !isLockedByOther && (
-          <button
-            onClick={handleReserve}
-            disabled={isLoading || isBlockedByConcurrency}
-            className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
-              isBlockedByConcurrency
-                ? 'bg-surface-elevated text-gray-500 border border-surface-border cursor-not-allowed'
-                : 'bg-ritual-flame hover:bg-ritual-crimson text-white shadow-md shadow-ritual-flame/25 active:scale-[0.99]'
-            } disabled:opacity-60`}
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Reservando...</span>
-              </>
-            ) : (
-              <>
-                <Flame className="w-4 h-4" />
-                <span>
-                  {isIndividual ? 'Iniciar Provação Individual' : 'Participar do Desafio Coletivo'}
-                </span>
-              </>
-            )}
-          </button>
-        )}
+        {/* Caso 6: Disponível para reserva ou envio coletivo */}
+        {!isCompleted &&
+          !isRejectedForMe &&
+          !isLockedByMe &&
+          !isLockedByOther &&
+          !isPendingReviewForMe && (
+            <button
+              onClick={() => {
+                if (!isIndividual && onSubmitProofClick) {
+                  onSubmitProofClick(challenge);
+                } else {
+                  handleReserve();
+                }
+              }}
+              disabled={isLoading || isBlockedByConcurrency}
+              className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
+                isBlockedByConcurrency
+                  ? 'bg-surface-elevated text-gray-500 border border-surface-border cursor-not-allowed'
+                  : 'bg-ritual-flame hover:bg-ritual-crimson text-white shadow-md shadow-ritual-flame/25 active:scale-[0.99]'
+              } disabled:opacity-60`}
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Processando...</span>
+                </>
+              ) : (
+                <>
+                  <Flame className="w-4 h-4" />
+                  <span>
+                    {isIndividual
+                      ? 'Iniciar Provação Individual'
+                      : 'Submeter Comprovação Coletiva'}
+                  </span>
+                </>
+              )}
+            </button>
+          )}
       </div>
     </div>
   );

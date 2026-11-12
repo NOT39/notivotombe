@@ -57,6 +57,7 @@ export interface ChallengeWithDetails extends Challenge {
 
 export interface UserChallengeStatus {
   hasPendingSubmission: boolean;
+  pendingChallengeId?: string | null;
   activeLockedChallengeId: string | null;
 }
 

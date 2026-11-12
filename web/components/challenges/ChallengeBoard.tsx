@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Section, ChallengeWithDetails, UserRole, UserChallengeStatus } from '@/types/database';
 import { SectionChallengeGroup } from './SectionChallengeGroup';
+import { ProofSubmissionModal } from './ProofSubmissionModal';
 import {
   Flame,
   Sparkles,
@@ -14,6 +15,7 @@ import {
   Users,
   Clock,
   PlusCircle,
+  FileCheck,
 } from 'lucide-react';
 
 interface ChallengeBoardProps {
@@ -46,6 +48,8 @@ export function ChallengeBoard({
   onSubmitProofClick,
 }: ChallengeBoardProps) {
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
+  const [submissionChallenge, setSubmissionChallenge] =
+    useState<ChallengeWithDetails | null>(null);
 
   // Ordena seções pelo order_index ascendente
   const sortedSections = [...sections].sort((a, b) => a.order_index - b.order_index);
@@ -65,6 +69,13 @@ export function ChallengeBoard({
       default:
         return true;
     }
+  };
+
+  const handleProofClick = (challenge: ChallengeWithDetails) => {
+    if (onSubmitProofClick) {
+      onSubmitProofClick(challenge);
+    }
+    setSubmissionChallenge(challenge);
   };
 
   const totalChallenges = challenges.length;
@@ -125,8 +136,25 @@ export function ChallengeBoard({
         )}
       </div>
 
-      {/* Banner de Reserva Ativa do Jogador (se houver) */}
-      {userLockedChallenge && (
+      {/* Banner de Submissão Pendente de Julgamento (RF-18) */}
+      {userStatus?.hasPendingSubmission && (
+        <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-600/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <Clock className="w-4 h-4 text-ritual-flame animate-spin shrink-0" />
+            <div className="text-xs">
+              <span className="font-bold text-amber-200">
+                Aguardando Julgamento de Prova:
+              </span>{' '}
+              <p className="text-[11px] text-amber-300/80">
+                Sua comprovação está sob avaliação do moderador ou mestre. Novos envios permanecem bloqueados enquanto a análise estiver pendente (RF-18).
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Banner de Reserva Ativa do Jogador (se houver e não estiver pendente) */}
+      {userLockedChallenge && !userStatus?.hasPendingSubmission && (
         <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-600/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
             <Clock className="w-4 h-4 text-ritual-flame animate-pulse shrink-0" />
@@ -138,10 +166,18 @@ export function ChallengeBoard({
                 {userLockedChallenge.title}
               </span>
               <p className="text-[11px] text-amber-300/80">
-                Você reservou este desafio individualmente. Realize a prova ou libere para outros iniciados.
+                Você reservou este desafio individualmente. Realize a prova e clique em &quot;Enviar Prova&quot; ou libere para outros iniciados.
               </p>
             </div>
           </div>
+
+          <button
+            onClick={() => handleProofClick(userLockedChallenge)}
+            className="btn-ritual text-xs py-1.5 px-3 flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+          >
+            <Flame className="w-3.5 h-3.5" />
+            <span>Enviar Prova</span>
+          </button>
         </div>
       )}
 
@@ -258,10 +294,11 @@ export function ChallengeBoard({
             currentUserId={currentUserId}
             currentUserRole={currentUserRole}
             userHasPendingSubmission={userStatus?.hasPendingSubmission}
+            userPendingChallengeId={userStatus?.pendingChallengeId}
             userActiveLockedChallengeId={userStatus?.activeLockedChallengeId}
             onReserveSuccess={() => onRefresh?.()}
             onCancelReserveSuccess={() => onRefresh?.()}
-            onSubmitProofClick={onSubmitProofClick}
+            onSubmitProofClick={handleProofClick}
           />
         </div>
       ) : (
@@ -286,15 +323,27 @@ export function ChallengeBoard({
                 currentUserId={currentUserId}
                 currentUserRole={currentUserRole}
                 userHasPendingSubmission={userStatus?.hasPendingSubmission}
+                userPendingChallengeId={userStatus?.pendingChallengeId}
                 userActiveLockedChallengeId={userStatus?.activeLockedChallengeId}
                 onReserveSuccess={() => onRefresh?.()}
                 onCancelReserveSuccess={() => onRefresh?.()}
-                onSubmitProofClick={onSubmitProofClick}
+                onSubmitProofClick={handleProofClick}
               />
             );
           })}
         </div>
       )}
+
+      {/* Modal de Envio de Prova (Upload / Presencial - FE-06) */}
+      <ProofSubmissionModal
+        isOpen={Boolean(submissionChallenge)}
+        onClose={() => setSubmissionChallenge(null)}
+        roomCode={roomCode}
+        challenge={submissionChallenge}
+        onSubmissionSuccess={() => {
+          onRefresh?.();
+        }}
+      />
     </div>
   );
 }

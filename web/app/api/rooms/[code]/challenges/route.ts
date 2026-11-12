@@ -69,6 +69,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
       const userStatus = {
         hasPendingSubmission: false,
+        pendingChallengeId: null as string | null,
         activeLockedChallengeId: null as string | null,
       };
 
@@ -79,6 +80,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         );
         if (pendingRes.rows.length > 0) {
           userStatus.hasPendingSubmission = true;
+          userStatus.pendingChallengeId = pendingRes.rows[0].challenge_id;
         }
 
         const lockRes = await client.query(

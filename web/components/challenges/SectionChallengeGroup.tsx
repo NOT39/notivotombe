@@ -12,6 +12,7 @@ interface SectionChallengeGroupProps {
   currentUserId?: string;
   currentUserRole?: UserRole;
   userHasPendingSubmission?: boolean;
+  userPendingChallengeId?: string | null;
   userActiveLockedChallengeId?: string | null;
   onReserveSuccess?: (challengeId: string) => void;
   onCancelReserveSuccess?: (challengeId: string) => void;
@@ -26,6 +27,7 @@ export function SectionChallengeGroup({
   currentUserId,
   currentUserRole,
   userHasPendingSubmission = false,
+  userPendingChallengeId = null,
   userActiveLockedChallengeId = null,
   onReserveSuccess,
   onCancelReserveSuccess,
@@ -96,6 +98,7 @@ export function SectionChallengeGroup({
                   currentUserId={currentUserId}
                   currentUserRole={currentUserRole}
                   userHasPendingSubmission={userHasPendingSubmission}
+                  userPendingChallengeId={userPendingChallengeId}
                   userActiveLockedChallengeId={userActiveLockedChallengeId}
                   onReserveSuccess={onReserveSuccess}
                   onCancelReserveSuccess={onCancelReserveSuccess}
