@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { Section, ChallengeWithDetails, UserRole, UserChallengeStatus } from '@/types/database';
 import { SectionChallengeGroup } from './SectionChallengeGroup';
 import { ChallengeCard } from './ChallengeCard';
-import { ProofSubmissionModal } from './ProofSubmissionModal';
 import {
   Flame,
   Sparkles,
@@ -53,8 +52,6 @@ export function ChallengeBoard({
   onViewReward,
 }: ChallengeBoardProps) {
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
-  const [submissionChallenge, setSubmissionChallenge] =
-    useState<ChallengeWithDetails | null>(null);
 
   // Ordena seções pelo order_index ascendente
   const sortedSections = [...sections].sort((a, b) => a.order_index - b.order_index);
@@ -81,7 +78,6 @@ export function ChallengeBoard({
     if (onSubmitProofClick) {
       onSubmitProofClick(challenge);
     }
-    setSubmissionChallenge(challenge);
   };
 
   const totalChallenges = challenges.length;
@@ -333,20 +329,6 @@ export function ChallengeBoard({
             ))}
           </div>
         </div>
-      )}
-
-      {/* Modal de Envio de Provas */}
-      {submissionChallenge && (
-        <ProofSubmissionModal
-          challenge={submissionChallenge}
-          roomCode={roomCode}
-          isOpen={Boolean(submissionChallenge)}
-          onClose={() => setSubmissionChallenge(null)}
-          onSubmissionSuccess={() => {
-            setSubmissionChallenge(null);
-            if (onRefresh) onRefresh();
-          }}
-        />
       )}
     </div>
   );

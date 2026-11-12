@@ -1,18 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { ChallengeWithDetails, UserRole } from '@/types/database';
 import {
   Gift,
   Lock,
-  Unlock,
   CheckCircle2,
   AlertTriangle,
   User,
   Users,
   Flame,
-  Loader2,
-  XCircle,
   Clock,
   Sparkles,
   Trash2,
@@ -36,22 +33,14 @@ interface ChallengeCardProps {
 
 export function ChallengeCard({
   challenge,
-  roomCode,
   currentUserId,
   currentUserRole,
   userHasPendingSubmission = false,
   userPendingChallengeId = null,
-  userActiveLockedChallengeId = null,
-  onReserveSuccess,
-  onCancelReserveSuccess,
   onSubmitProofClick,
   onDeleteChallenge,
   onViewReward,
 }: ChallengeCardProps) {
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
   const isAdmin = currentUserRole === 'admin';
   const isPlayer = currentUserRole === 'player';
   const canContest = isPlayer;
@@ -60,96 +49,18 @@ export function ChallengeCard({
   const isCompleted = challenge.status === 'completed';
   const isRejectedForMe = Boolean(challenge.is_rejected);
 
-  // Submissão pendente de julgamento para este desafio
+  // Submissão pendente de julgamento do próprio jogador
   const isPendingReviewForMe =
     userPendingChallengeId === challenge.id ||
     (userHasPendingSubmission &&
       challenge.status === 'locked' &&
       challenge.locked_by_user_id === currentUserId);
 
-  // Trava atômica (D-02)
-  const isLocked = challenge.status === 'locked';
-  const isLockedByMe =
-    isLocked &&
-    ((currentUserId && challenge.locked_by_user_id === currentUserId) ||
-      userActiveLockedChallengeId === challenge.id);
-
+  // Trava atômica por outro jogador em desafio individual
   const isLockedByOther =
-    isLocked && challenge.locked_by_user_id && challenge.locked_by_user_id !== currentUserId;
-
-  // RF-18: Jogador só pode ter 1 reserva ativa ou submissão pendente
-  const hasOtherReservation =
-    Boolean(userActiveLockedChallengeId) &&
-    userActiveLockedChallengeId !== challenge.id;
-
-  const isBlockedByConcurrency =
-    !isLockedByMe &&
-    !isCompleted &&
-    (hasOtherReservation || userHasPendingSubmission);
-
-  const handleReserve = async () => {
-    if (!canContest) return;
-    setIsLoading(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const res = await fetch(
-        `/api/rooms/${roomCode}/challenges/${challenge.id}/reserve`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        },
-      );
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || 'Não foi possível reservar o desafio.');
-      }
-
-      setSuccessMessage('Desafio reservado sob juramento!');
-      if (onReserveSuccess) {
-        onReserveSuccess(challenge.id);
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Erro ao tentar reservar.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleCancelReserve = async () => {
-    setIsLoading(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const res = await fetch(
-        `/api/rooms/${roomCode}/challenges/${challenge.id}/reserve`,
-        {
-          method: 'DELETE',
-        },
-      );
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || 'Falha ao liberar reserva.');
-      }
-
-      setSuccessMessage('Reserva revogada.');
-      if (onCancelReserveSuccess) {
-        onCancelReserveSuccess(challenge.id);
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Erro ao cancelar reserva.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    isIndividual &&
+    challenge.status === 'locked' &&
+    !isPendingReviewForMe;
 
   // Status visual badge
   const renderStatusBadge = () => {
@@ -180,20 +91,11 @@ export function ChallengeCard({
       );
     }
 
-    if (isLockedByMe) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-intention-blood text-bone-aged border border-intention-crimson animate-pulse">
-          <Flame className="w-3 h-3 text-bone-aged" />
-          Reservado por Você
-        </span>
-      );
-    }
-
     if (isLockedByOther) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-void text-bone-muted border border-intention-deep/60">
           <Lock className="w-3 h-3 text-intention-crimson" />
-          Em Execução
+          Em Avaliação
         </span>
       );
     }
@@ -210,8 +112,8 @@ export function ChallengeCard({
   const getCardBorderStyle = () => {
     if (isCompleted) return 'border-emerald-900/40 opacity-75 bg-void/80';
     if (isRejectedForMe) return 'border-red-900/60 bg-red-950/20';
-    if (isPendingReviewForMe) return 'border-intention-crimson bg-[#1e0a0a] shadow-[0_0_24px_rgba(220,38,38,0.35)] animate-heartbeat';
-    if (isLockedByMe) return 'border-intention-crimson bg-[#1e0a0a] shadow-[0_0_24px_rgba(220,38,38,0.35)]';
+    if (isPendingReviewForMe)
+      return 'border-intention-crimson bg-[#1e0a0a] shadow-[0_0_24px_rgba(220,38,38,0.35)] animate-heartbeat';
     if (isLockedByOther) return 'border-intention-deep/40 opacity-80 bg-void/80';
     return 'border-intention-deep/60 hover:border-intention-crimson/70 bg-[#130808]';
   };
@@ -284,27 +186,12 @@ export function ChallengeCard({
         </div>
       )}
 
-      {/* Alertas e Mensagens de Feedback */}
-      {errorMessage && (
-        <div className="p-2.5 bg-red-950/70 border border-intention-crimson text-[11px] text-bone-aged flex items-start gap-1.5">
-          <XCircle className="w-3.5 h-3.5 text-intention-flesh shrink-0 mt-0.5" />
-          <span className="leading-snug">{errorMessage}</span>
-        </div>
-      )}
-
-      {successMessage && (
-        <div className="p-2.5 bg-emerald-950/70 border border-emerald-800 text-[11px] text-emerald-200 flex items-start gap-1.5">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-          <span className="leading-snug">{successMessage}</span>
-        </div>
-      )}
-
       {/* Alerta de Submissão Pendente de Julgamento */}
       {isPendingReviewForMe && !isCompleted && (
         <p className="text-[11px] text-bone-aged leading-tight bg-intention-deep/40 p-2.5 border-l-2 border-intention-crimson flex items-start gap-1.5">
           <Clock className="w-3.5 h-3.5 text-intention-arterial shrink-0 mt-0.5" />
           <span>
-            Sua prova foi entregue e arde sob análise dos moderadores. Novas tentativas estão seladas.
+            Sua prova foi entregue e arde sob análise dos juízes. Novas tentativas estão seladas.
           </span>
         </p>
       )}
@@ -317,14 +204,10 @@ export function ChallengeCard({
       )}
 
       {/* Alerta de Trava de Concorrência */}
-      {isBlockedByConcurrency && !isRejectedForMe && !isPendingReviewForMe && (
-        <p className="text-[10px] text-bone-muted/80 leading-tight bg-void p-2 border border-intention-deep/50 flex items-center gap-1.5">
+      {userHasPendingSubmission && !isRejectedForMe && !isPendingReviewForMe && !isCompleted && (
+        <p className="text-[10px] text-bone-muted/80 leading-tight bg-void p-2 border border-intention-deep/50 flex items-center gap-1.5 font-mono">
           <Clock className="w-3 h-3 text-intention-crimson shrink-0" />
-          <span>
-            {hasOtherReservation
-              ? 'Você já possui outra provação ativa reservada.'
-              : 'Você já possui uma submissão aguardando julgamento.'}
-          </span>
+          <span>Você já possui uma comprovação aguardando julgamento no cadafalso.</span>
         </p>
       )}
 
@@ -376,80 +259,35 @@ export function ChallengeCard({
           </div>
         )}
 
-        {/* Caso 4: Reservado pelo usuário atual (aguardando envio de prova) */}
-        {canContest && isLockedByMe && !isCompleted && !isPendingReviewForMe && (
-          <div className="w-full flex items-center gap-2">
-            <button
-              onClick={handleCancelReserve}
-              disabled={isLoading}
-              className="flex-1 min-h-[44px] py-2.5 px-3 visceral-btn-secondary text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 disabled:opacity-50"
-            >
-              {isLoading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Unlock className="w-3.5 h-3.5 text-intention-crimson" />
-              )}
-              <span>Revogar Reserva</span>
-            </button>
-
-            {onSubmitProofClick && (
-              <button
-                onClick={() => onSubmitProofClick(challenge)}
-                disabled={isLoading}
-                className="flex-1 min-h-[44px] py-2.5 px-3 visceral-btn text-xs font-bold uppercase tracking-widest transition flex items-center justify-center gap-1.5"
-              >
-                <Flame className="w-3.5 h-3.5" />
-                <span>Entregar Prova</span>
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Caso 5: Reservado por outro jogador */}
+        {/* Caso 4: Trava atômica por outro jogador em desafio individual */}
         {canContest && isLockedByOther && !isCompleted && !isRejectedForMe && (
           <div className="w-full min-h-[44px] py-2.5 px-3 bg-void/90 text-bone-muted/60 text-xs font-mono border border-intention-deep/40 flex items-center justify-center gap-1.5 cursor-not-allowed">
             <Lock className="w-3.5 h-3.5 text-intention-crimson" />
-            <span>Trava Atômica: em execução por outro iniciado</span>
+            <span>Trava Atômica: em avaliação por outro iniciado</span>
           </div>
         )}
 
-        {/* Caso 6: Disponível para reserva ou envio coletivo */}
+        {/* Caso 5: Disponível para realização direta (FE-12: Sem reserva prévia, abre modal de prova direto) */}
         {canContest &&
           !isCompleted &&
           !isRejectedForMe &&
-          !isLockedByMe &&
           !isLockedByOther &&
           !isPendingReviewForMe && (
             <button
               onClick={() => {
-                if (!isIndividual && onSubmitProofClick) {
+                if (onSubmitProofClick) {
                   onSubmitProofClick(challenge);
-                } else {
-                  handleReserve();
                 }
               }}
-              disabled={isLoading || isBlockedByConcurrency}
+              disabled={userHasPendingSubmission}
               className={`w-full min-h-[44px] py-3 px-4 text-xs font-bold uppercase tracking-widest transition flex items-center justify-center gap-2 ${
-                isBlockedByConcurrency
+                userHasPendingSubmission
                   ? 'bg-void text-bone-muted/40 border border-intention-deep/40 cursor-not-allowed'
                   : 'visceral-btn'
-              } disabled:opacity-60`}
+              }`}
             >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Processando...</span>
-                </>
-              ) : (
-                <>
-                  <Flame className="w-4 h-4" />
-                  <span>
-                    {isIndividual
-                      ? 'Reclamar Provação Individual'
-                      : 'Entregar Prova Coletiva'}
-                  </span>
-                </>
-              )}
+              <Flame className="w-4 h-4" />
+              <span>Realizar Provação</span>
             </button>
           )}
       </div>
