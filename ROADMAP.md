@@ -27,18 +27,18 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 - [x] **FE-03**: Integração do Cliente Socket.IO no Frontend com listagem de jogadores online e status de conexão.
 
 ### Fase 4: Gestão da Sala & Desafios
-- [ ] **BE-05**: Endpoints de Gestão da Sala (Criação de seções, desafios, tipos de desafio, recompensas em texto livre conforme D-09).
+- [x] **BE-05**: Endpoints de Gestão da Sala (Criação de seções, desafios, tipos de desafio, recompensas em texto livre conforme D-09).
 - [ ] **FE-04**: Painel do Administrador (Criação e edição de seções, desafios, promoção de moderadores).
 - [ ] **FE-05**: Visão do Jogador (Mural de desafios agrupados por seção, status de disponibilidade).
 
 ### Fase 5: Conclusão, Mídia e Moderação
-- [ ] **BE-06**: Fluxo de Requisição de Desafio e Reserva Atômica (D-02: primeiro que pede bloqueia individualmente; concorrência transacional).
-- [ ] **BE-07**: Endpoint de Upload de Mídia com validação de bytes mágicos (`file-type`), limites (5MB foto / 50MB vídeo - D-05) e armazenamento em volume local.
+- [x] **BE-06**: Fluxo de Requisição de Desafio e Reserva Atômica (D-02: primeiro que pede bloqueia individualmente; concorrência transacional).
+- [x] **BE-07**: Endpoint de Upload de Mídia com validação de bytes mágicos (`file-type`), limites (5MB foto / 50MB vídeo - D-05) e armazenamento em volume local.
 - [ ] **FE-06**: Modal de Envio de Prova (Upload com progresso e preview / solicitação presencial).
 - [ ] **FE-07**: Fila de Moderação (Aprovação/Rejeição para Admin e Moderadores; liberação de bloqueio conforme D-03).
-- [ ] **BE-08**: Ações de Julgamento (Aprovação, Rejeição com bloqueio por sala D-07, Liberação pelo Admin).
+- [x] **BE-08**: Ações de Julgamento (Aprovação, Rejeição com bloqueio por sala D-07, Liberação pelo Admin).
 
 ### Fase 6: Ciclo de Vida, Expurgo & Fechamento
-- [ ] **BE-09**: Worker de expurgo (`scripts/expire.mjs`) para limpeza de salas e mídias órfãs após inatividade de 24h (D-06).
+- [x] **BE-09**: Worker de expurgo (`scripts/expire.mjs`) para limpeza de salas e mídias órfãs após inatividade de 24h (D-06).
 - [ ] **FE-08**: Tela de Encerramento da Sala e Polimento Final de UX Mobile.
-- [ ] **BE-10**: Configuração final do Caddyfile, limites de payload (55MB) e auditoria de segurança self-host.
+- [x] **BE-10**: Configuração final do Caddyfile, limites de payload (55MB) e auditoria de segurança self-host.
