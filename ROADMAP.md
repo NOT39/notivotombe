@@ -52,7 +52,7 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 
 ### Fase 7: Migração para NestJS e Ambiente Coolify (Deploy Nativo Traefik)
 - [x] **BE-13**: Scaffolding do serviço NestJS v12 (`backend/`), Dockerfile, integração com PostgreSQL 16 existente e configuração no Docker Compose.
-- [ ] **BE-14**: Módulo de Autenticação, Gestão de Câmaras e Usuários (`AuthModule`, `RoomsModule`, `UsersModule`) com Argon2id, JWT cookies/bearer e `RolesGuard`.
+- [x] **BE-14**: Módulo de Autenticação, Gestão de Câmaras e Usuários (`AuthModule`, `RoomsModule`, `UsersModule`) com Argon2id, JWT cookies/bearer e `RolesGuard`.
 - [ ] **BE-15**: Módulo de Seções, Desafios e Trava Atômica (`ChallengesModule`) com transações atômicas de concorrência (`FOR UPDATE`) e regras de papéis.
 - [ ] **BE-16**: Módulo de Submissões, Upload de Mídia e Julgamento (`SubmissionsModule`, `MediaModule`) com validação de magic bytes, limites de 5MB/50MB e regras de rejeição/bloqueio.
 - [ ] **BE-17**: Gateway Realtime WebSocket e Expurgo Agendado (`TombeGateway`, `PurgeScheduler`) integrados ao NestJS com isolamento de salas e rotina de 24h.
