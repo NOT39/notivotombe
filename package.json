@@ -16,7 +16,7 @@
     "build:realtime": "npm --workspace=realtime run build",
     "build:backend": "npm --workspace=backend run build",
     "test": "npm run test:infra && npm --workspace=web test --if-present && npm --workspace=realtime test --if-present && npm --workspace=backend test --if-present",
-    "test:integration": "node scripts/test-schema.mjs && node scripts/test-auth.mjs && node scripts/test-realtime.mjs && node scripts/test-challenges.mjs && node scripts/test-reservations.mjs && node scripts/test-upload.mjs && node scripts/test-judging.mjs && node scripts/test-expire.mjs && node scripts/test-backend.mjs && node scripts/test-auth-nestjs.mjs && node scripts/test-challenges-nestjs.mjs && node scripts/test-submissions-media-nestjs.mjs",
+    "test:integration": "node scripts/test-schema.mjs && node scripts/test-auth.mjs && node scripts/test-realtime.mjs && node scripts/test-challenges.mjs && node scripts/test-reservations.mjs && node scripts/test-upload.mjs && node scripts/test-judging.mjs && node scripts/test-expire.mjs && node scripts/test-backend.mjs && node scripts/test-auth-nestjs.mjs && node scripts/test-challenges-nestjs.mjs && node scripts/test-submissions-media-nestjs.mjs && node scripts/test-gateway-purge-nestjs.mjs",
     "test:all": "npm run test:infra && npm run test:integration",
     "db:migrate": "node scripts/migrate.mjs",
     "test:schema": "node scripts/test-schema.mjs",
@@ -32,6 +32,7 @@
     "test:auth-nestjs": "node scripts/test-auth-nestjs.mjs",
     "test:challenges-nestjs": "node scripts/test-challenges-nestjs.mjs",
     "test:submissions-media-nestjs": "node scripts/test-submissions-media-nestjs.mjs",
+    "test:gateway-purge-nestjs": "node scripts/test-gateway-purge-nestjs.mjs",
     "expire": "node scripts/expire.mjs"
   },
   "dependencies": {
