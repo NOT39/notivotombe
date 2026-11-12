@@ -1,0 +1,94 @@
+name: notivotombe
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-notivotombe}
+      POSTGRES_USER: ${POSTGRES_USER:-notivotombe}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-notivotombe} -d ${POSTGRES_DB:-notivotombe}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
+      AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
+      MEDIA_DIR: ${MEDIA_DIR:-/data/media}
+      NODE_ENV: ${NODE_ENV:-production}
+    volumes:
+      - media:${MEDIA_DIR:-/data/media}
+    expose:
+      - "3000"
+    healthcheck:
+      test:
+        ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  realtime:
+    build:
+      context: ./realtime
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
+      AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
+      PORT: "3001"
+    expose:
+      - "3001"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - realtime
+
+  expirer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
+      MEDIA_DIR: ${MEDIA_DIR:-/data/media}
+    volumes:
+      - media:${MEDIA_DIR:-/data/media}
+    command: ["sh", "-c", "while true; do node scripts/expire.mjs || true; sleep 300; done"]
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:

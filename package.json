@@ -1,0 +1,21 @@
+{
+  "name": "notivotombe",
+  "version": "1.0.0",
+  "description": "Notivotombe — Jogo ritualístico de desafios para festa",
+  "private": true,
+  "workspaces": [
+    "web",
+    "realtime"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace=web run dev",
+    "dev:realtime": "npm --workspace=realtime run dev",
+    "build:web": "npm --workspace=web run build",
+    "build:realtime": "npm --workspace=realtime run build",
+    "test": "npm --workspace=web test --if-present && npm --workspace=realtime test --if-present",
+    "expire": "node scripts/expire.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}
