@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import {
   Flame,
   ShieldAlert,
@@ -29,35 +30,43 @@ export default function HomePage() {
 
       {/* Main Actions for Mobile Guests */}
       <section className="flex flex-col gap-3">
-        <button
-          type="button"
+        <Link
+          href="/entrar"
           className="btn-primary w-full flex items-center justify-center gap-2.5 text-base py-4"
         >
           <LogIn className="w-5 h-5" />
           <span>Entrar com Código da Sala</span>
-        </button>
+        </Link>
 
-        <button
-          type="button"
+        <Link
+          href="/criar-sala"
           className="btn-secondary w-full flex items-center justify-center gap-2.5 text-sm py-3.5"
         >
           <PlusCircle className="w-4 h-4 text-ritual-flame" />
           <span>Criar Nova Sala (Anfitrião)</span>
-        </button>
+        </Link>
       </section>
 
       {/* Quick Status / Mechanics Preview */}
       <section className="grid grid-cols-2 gap-3 pt-2">
         <div className="card-ritual flex flex-col items-center text-center p-4">
           <Users className="w-6 h-6 text-ritual-flame mb-2" />
-          <span className="text-xs font-bold text-gray-200">Sincronia Realtime</span>
-          <span className="text-[11px] text-gray-400 mt-1">Presença e avisos instantâneos</span>
+          <span className="text-xs font-bold text-gray-200">
+            Sincronia Realtime
+          </span>
+          <span className="text-[11px] text-gray-400 mt-1">
+            Presença e avisos instantâneos
+          </span>
         </div>
 
         <div className="card-ritual flex flex-col items-center text-center p-4">
           <Sparkles className="w-6 h-6 text-ritual-gold mb-2" />
-          <span className="text-xs font-bold text-gray-200">Provas em Mídia</span>
-          <span className="text-[11px] text-gray-400 mt-1">Envio ágil de fotos e vídeos</span>
+          <span className="text-xs font-bold text-gray-200">
+            Provas em Mídia
+          </span>
+          <span className="text-[11px] text-gray-400 mt-1">
+            Envio ágil de fotos e vídeos
+          </span>
         </div>
       </section>
 
