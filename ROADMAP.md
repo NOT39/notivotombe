@@ -29,7 +29,7 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 ### Fase 4: Gestão da Sala & Desafios
 - [x] **BE-05**: Endpoints de Gestão da Sala (Criação de seções, desafios, tipos de desafio, recompensas em texto livre conforme D-09).
 - [x] **FE-04**: Painel do Administrador (Criação e edição de seções, desafios, promoção de moderadores).
-- [ ] **FE-05**: Visão do Jogador (Mural de desafios agrupados por seção, status de disponibilidade).
+- [x] **FE-05**: Visão do Jogador (Mural de desafios agrupados por seção, status de disponibilidade).
 
 ### Fase 5: Conclusão, Mídia e Moderação
 - [x] **BE-06**: Fluxo de Requisição de Desafio e Reserva Atômica (D-02: primeiro que pede bloqueia individualmente; concorrência transacional).
