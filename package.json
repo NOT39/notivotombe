@@ -22,6 +22,7 @@
     "test:upload": "node scripts/test-upload.mjs",
     "test:judging": "node scripts/test-judging.mjs",
     "test:expire": "node scripts/test-expire.mjs",
+    "test:infra": "node scripts/test-infra.mjs",
     "expire": "node scripts/expire.mjs"
   },
   "dependencies": {
