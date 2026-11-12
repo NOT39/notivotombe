@@ -23,8 +23,8 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 - [x] **FE-02**: Telas de Entrada: Criar Sala (Admin) e Entrar na Sala (Jogador por código/link) com avisos de termos/idade (D-04).
 
 ### Fase 3: Tempo Real & Presença
-- [ ] **BE-04**: Servidor Realtime (`realtime/` com Socket.IO) conectado ao banco/sessão para salas e presença em tempo real.
-- [ ] **FE-03**: Integração do Cliente Socket.IO no Frontend com listagem de jogadores online e status de conexão.
+- [x] **BE-04**: Servidor Realtime (`realtime/` com Socket.IO) conectado ao banco/sessão para salas e presença em tempo real.
+- [x] **FE-03**: Integração do Cliente Socket.IO no Frontend com listagem de jogadores online e status de conexão.
 
 ### Fase 4: Gestão da Sala & Desafios
 - [ ] **BE-05**: Endpoints de Gestão da Sala (Criação de seções, desafios, tipos de desafio, recompensas em texto livre conforme D-09).
