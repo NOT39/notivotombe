@@ -174,6 +174,23 @@ export function createRealtimeServer(customDatabaseUrl) {
       });
     }
 
+    // Broadcast de alterações de estado da sala (BE-11)
+    // Garante isolamento estrito via roomId verificado na autenticação
+    socket.on('room:state_change', (payload) => {
+      if (payload && typeof payload === 'object') {
+        const eventType = typeof payload.type === 'string' ? payload.type : 'state:updated';
+        io.to(roomId).emit('room:state_update', {
+          ...payload,
+          type: eventType,
+          roomId, // Força o roomId autenticado da sessão, impedindo spoofing
+          timestamp: new Date().toISOString(),
+          actorId: userId,
+          actorUsername: username,
+          actorRole: role,
+        });
+      }
+    });
+
     socket.on('disconnect', () => {
       console.log(`[Realtime] Socket desconectado: ${socket.id} (Jogador ${username})`);
       if (roomPresence.has(roomId)) {
