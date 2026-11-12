@@ -40,5 +40,5 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 
 ### Fase 6: Ciclo de Vida, Expurgo & Fechamento
 - [x] **BE-09**: Worker de expurgo (`scripts/expire.mjs`) para limpeza de salas e mídias órfãs após inatividade de 24h (D-06).
-- [ ] **FE-08**: Tela de Encerramento da Sala e Polimento Final de UX Mobile.
+- [x] **FE-08**: Tela de Encerramento da Sala e Polimento Final de UX Mobile.
 - [x] **BE-10**: Configuração final do Caddyfile, limites de payload (55MB) e auditoria de segurança self-host.
