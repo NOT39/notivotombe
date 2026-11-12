@@ -40,3 +40,4 @@ caddy_config/
 .vscode/
 .idea/
 Thumbs.db
+*.tsbuildinfo
