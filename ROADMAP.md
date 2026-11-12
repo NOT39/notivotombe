@@ -62,4 +62,4 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 ---
 
 ### Fase 8: Reestruturação do Monorepo (apps/)
-- [ ] **REORG-01**: Reestruturação das aplicações para o diretório `apps/` (`apps/web` e `apps/backend`), atualização de workspaces no `package.json`, adaptação de Dockerfiles, `docker-compose.yml`, scripts de teste e documentação.
+- [x] **REORG-01**: Reestruturação das aplicações para o diretório `apps/` (`apps/web` e `apps/backend`), atualização de workspaces no `package.json`, adaptação de Dockerfiles, `docker-compose.yml`, scripts de teste e documentação.

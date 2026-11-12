@@ -4,13 +4,13 @@ RUN apk add --no-cache python3 make g++ libc6-compat
 
 FROM base AS deps
 COPY package.json package-lock.json* ./
-COPY web/package.json ./web/
+COPY apps/web/package.json ./apps/web/
 RUN npm install
 
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm --workspace=web run build
+RUN npm --workspace=apps/web run build
 
 FROM node:20-alpine AS runner
 WORKDIR /app
@@ -21,13 +21,13 @@ RUN mkdir -p /data/media /app && chown -R node:node /data/media /app
 
 USER node
 
-COPY --chown=node:node --from=builder /app/web/.next ./web/.next
-COPY --chown=node:node --from=builder /app/web/public ./web/public
+COPY --chown=node:node --from=builder /app/apps/web/.next ./apps/web/.next
+COPY --chown=node:node --from=builder /app/apps/web/public ./apps/web/public
 COPY --chown=node:node --from=builder /app/node_modules ./node_modules
 COPY --chown=node:node --from=builder /app/package.json ./package.json
-COPY --chown=node:node --from=builder /app/web/package.json ./web/package.json
+COPY --chown=node:node --from=builder /app/apps/web/package.json ./apps/web/package.json
 COPY --chown=node:node --from=builder /app/scripts ./scripts
 COPY --chown=node:node --from=builder /app/migrations ./migrations
 
 EXPOSE 3000
-CMD ["npm", "--workspace=web", "run", "start"]
+CMD ["npm", "--workspace=apps/web", "run", "start"]

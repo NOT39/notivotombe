@@ -40,7 +40,7 @@ async function runGatewayPurgeNestJSTests() {
 
   // 1. Iniciar processo do backend NestJS
   console.log('[Test BE-17] 1. Subindo instância do backend NestJS na porta 33337...');
-  const backendProcess = spawn('node', ['backend/dist/main.js'], {
+  const backendProcess = spawn('node', ['apps/backend/dist/main.js'], {
     env: {
       ...process.env,
       PORT: String(testPort),
