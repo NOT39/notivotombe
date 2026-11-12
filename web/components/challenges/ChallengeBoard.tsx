@@ -74,7 +74,6 @@ export function ChallengeBoard({
   };
 
   const handleProofClick = (challenge: ChallengeWithDetails) => {
-    if (currentUserRole !== 'player') return;
     if (onSubmitProofClick) {
       onSubmitProofClick(challenge);
     }

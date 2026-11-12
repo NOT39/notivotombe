@@ -485,9 +485,7 @@ export default function SalaLivePage() {
             onRefresh={refreshAllState}
             isAdmin={isAdmin}
             onSubmitProofClick={(ch) => {
-              if (effectiveRole === 'player') {
-                setActiveSubmissionChallenge(ch);
-              }
+              setActiveSubmissionChallenge(ch);
             }}
             onDeleteChallenge={isAdmin ? handleDeleteChallenge : undefined}
             onViewReward={(ch) => {
