@@ -29,20 +29,20 @@ async function runInfraTests() {
   assert.ok(existsSync(composePath), 'docker-compose.yml deve existir na raiz');
   const composeContent = readFileSync(composePath, 'utf8');
 
-  // Checagem de serviços essenciais e legados
-  const requiredServices = ['db:', 'backend:', 'web:', 'realtime:', 'expirer:'];
+  // Checagem de serviços essenciais ativos (topologia consolidada)
+  const requiredServices = ['db:', 'backend:', 'web:'];
   for (const srv of requiredServices) {
     assert.ok(composeContent.includes(srv), `docker-compose.yml deve conter o serviço ${srv}`);
   }
 
-  // Serviços legados devem estar isolados no profile 'legacy'
+  // Serviços legados devem estar removidos da topologia
   assert.ok(
-    /realtime:[\s\S]*?profiles:\s*\["legacy"\]/.test(composeContent),
-    'Serviço realtime legado deve estar configurado com profile legacy',
+    !composeContent.includes('realtime:'),
+    'Serviço realtime legado deve estar removido do docker-compose.yml',
   );
   assert.ok(
-    /expirer:[\s\S]*?profiles:\s*\["legacy"\]/.test(composeContent),
-    'Serviço expirer legado deve estar configurado com profile legacy',
+    !composeContent.includes('expirer:'),
+    'Serviço expirer legado deve estar removido do docker-compose.yml',
   );
 
   // 2. Auditoria do serviço backend (NestJS)

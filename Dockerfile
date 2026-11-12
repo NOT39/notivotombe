@@ -5,7 +5,6 @@ RUN apk add --no-cache python3 make g++ libc6-compat
 FROM base AS deps
 COPY package.json package-lock.json* ./
 COPY web/package.json ./web/
-COPY realtime/package.json ./realtime/
 RUN npm install
 
 FROM base AS builder

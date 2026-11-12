@@ -5,35 +5,29 @@
   "private": true,
   "workspaces": [
     "web",
-    "realtime",
     "backend"
   ],
   "scripts": {
     "dev:web": "npm --workspace=web run dev",
-    "dev:realtime": "npm --workspace=realtime run dev",
     "dev:backend": "npm --workspace=backend run start:dev",
     "build:web": "npm --workspace=web run build",
-    "build:realtime": "npm --workspace=realtime run build",
     "build:backend": "npm --workspace=backend run build",
-    "test": "npm run test:infra && npm --workspace=web test --if-present && npm --workspace=realtime test --if-present && npm --workspace=backend test --if-present",
-    "test:integration": "node scripts/test-schema.mjs && node scripts/test-auth.mjs && node scripts/test-realtime.mjs && node scripts/test-challenges.mjs && node scripts/test-reservations.mjs && node scripts/test-upload.mjs && node scripts/test-judging.mjs && node scripts/test-expire.mjs && node scripts/test-backend.mjs && node scripts/test-auth-nestjs.mjs && node scripts/test-challenges-nestjs.mjs && node scripts/test-submissions-media-nestjs.mjs && node scripts/test-gateway-purge-nestjs.mjs",
+    "test": "npm run test:infra && npm --workspace=web test --if-present && npm --workspace=backend test --if-present",
+    "test:integration": "node scripts/test-schema.mjs && node scripts/test-auth.mjs && node scripts/test-challenges.mjs && node scripts/test-reservations.mjs && node scripts/test-upload.mjs && node scripts/test-judging.mjs && node scripts/test-backend.mjs && node scripts/test-auth-nestjs.mjs && node scripts/test-challenges-nestjs.mjs && node scripts/test-submissions-media-nestjs.mjs && node scripts/test-gateway-purge-nestjs.mjs",
     "test:all": "npm run test:infra && npm run test:integration",
     "db:migrate": "node scripts/migrate.mjs",
     "test:schema": "node scripts/test-schema.mjs",
     "test:auth": "node scripts/test-auth.mjs",
-    "test:realtime": "node scripts/test-realtime.mjs",
     "test:challenges": "node scripts/test-challenges.mjs",
     "test:reservations": "node scripts/test-reservations.mjs",
     "test:upload": "node scripts/test-upload.mjs",
     "test:judging": "node scripts/test-judging.mjs",
-    "test:expire": "node scripts/test-expire.mjs",
     "test:infra": "node scripts/test-infra.mjs",
     "test:backend": "node scripts/test-backend.mjs",
     "test:auth-nestjs": "node scripts/test-auth-nestjs.mjs",
     "test:challenges-nestjs": "node scripts/test-challenges-nestjs.mjs",
     "test:submissions-media-nestjs": "node scripts/test-submissions-media-nestjs.mjs",
-    "test:gateway-purge-nestjs": "node scripts/test-gateway-purge-nestjs.mjs",
-    "expire": "node scripts/expire.mjs"
+    "test:gateway-purge-nestjs": "node scripts/test-gateway-purge-nestjs.mjs"
   },
   "dependencies": {
     "file-type": "^22.3.0",

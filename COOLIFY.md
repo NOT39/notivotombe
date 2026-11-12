@@ -25,9 +25,9 @@ O deploy é composto pelos seguintes containers na mesma rede interna (`notivoto
    - Inicialização com scripts de schema e migrations via `/docker-entrypoint-initdb.d`.
    - Healthcheck ativo com `pg_isready`.
 
-4. **Serviços Legados (`realtime` e `expirer`):**
-   - Marcados com `profiles: ["legacy"]`.
-   - **Não sobem por padrão** no Coolify, pois o gateway WebSocket (`TombeGateway`) e o expurgador de arquivos temporários (`PurgeService`) foram consolidados dentro do NestJS no serviço `backend`.
+4. **Consolidação Total (Realtime & Expurgo no Backend):**
+   - Os antigos serviços `realtime` e `expirer` foram completamente removidos da base de código.
+   - O gateway WebSocket (`TombeGateway`) e o expurgo agendado (`PurgeScheduler`) operam nativamente dentro do NestJS no serviço `backend`.
 
 ---
 

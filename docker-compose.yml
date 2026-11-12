@@ -113,44 +113,6 @@ services:
     networks:
       - notivotombe-net
 
-  realtime:
-    profiles: ["legacy"]
-    build:
-      context: ./realtime
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
-      AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
-      PORT: "3001"
-    ports:
-      - "${PORT_REALTIME:-3002}:3001"
-    expose:
-      - "3001"
-    networks:
-      - notivotombe-net
-
-  expirer:
-    profiles: ["legacy"]
-    build:
-      context: .
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
-      MEDIA_DIR: ${MEDIA_DIR:-/data/media}
-    volumes:
-      - media:${MEDIA_DIR:-/data/media}
-    command: ["sh", "-c", "while true; do node scripts/expire.mjs || true; sleep 300; done"]
-    networks:
-      - notivotombe-net
-
 networks:
   notivotombe-net:
     driver: bridge
