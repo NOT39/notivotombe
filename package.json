@@ -29,6 +29,7 @@
     "test:expire": "node scripts/test-expire.mjs",
     "test:infra": "node scripts/test-infra.mjs",
     "test:backend": "node scripts/test-backend.mjs",
+    "test:auth-nestjs": "node scripts/test-auth-nestjs.mjs",
     "expire": "node scripts/expire.mjs"
   },
   "dependencies": {
