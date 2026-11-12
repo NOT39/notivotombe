@@ -331,22 +331,22 @@ export function ProofSubmissionModal({
                 disabled={isSubmitting}
                 className={`min-h-[48px] p-3 rounded-xl border text-left transition flex items-center gap-2.5 ${
                   proofType === 'media'
-                    ? 'border-ritual-flame bg-ritual-flame/10 text-white shadow-sm'
-                    : 'border-surface-border bg-surface-elevated text-gray-400 hover:text-white hover:border-gray-600'
+                    ? 'border-intention-crimson bg-intention-blood/30 text-bone-aged shadow-sm'
+                    : 'border-intention-deep/50 bg-void/60 text-bone-muted hover:text-bone-aged hover:border-intention-deep'
                 }`}
               >
                 <div
                   className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                     proofType === 'media'
-                      ? 'bg-ritual-flame text-white'
-                      : 'bg-void text-gray-400'
+                      ? 'bg-intention-crimson text-bone-aged'
+                      : 'bg-void text-bone-muted'
                   }`}
                 >
                   <Camera className="w-3.5 h-3.5" />
                 </div>
                 <div>
                   <span className="text-xs font-bold block">Foto / Vídeo</span>
-                  <span className="text-[10px] text-gray-400 block leading-tight">
+                  <span className="text-[10px] text-bone-muted/80 block leading-tight font-mono">
                     Envio de arquivo
                   </span>
                 </div>
@@ -358,22 +358,22 @@ export function ProofSubmissionModal({
                 disabled={isSubmitting}
                 className={`min-h-[48px] p-3 rounded-xl border text-left transition flex items-center gap-2.5 ${
                   proofType === 'in_person'
-                    ? 'border-ritual-flame bg-ritual-flame/10 text-white shadow-sm'
-                    : 'border-surface-border bg-surface-elevated text-gray-400 hover:text-white hover:border-gray-600'
+                    ? 'border-intention-crimson bg-intention-blood/30 text-bone-aged shadow-sm'
+                    : 'border-intention-deep/50 bg-void/60 text-bone-muted hover:text-bone-aged hover:border-intention-deep'
                 }`}
               >
                 <div
                   className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                     proofType === 'in_person'
-                      ? 'bg-ritual-flame text-white'
-                      : 'bg-void text-gray-400'
+                      ? 'bg-intention-crimson text-bone-aged'
+                      : 'bg-void text-bone-muted'
                   }`}
                 >
                   <Eye className="w-3.5 h-3.5" />
                 </div>
                 <div>
                   <span className="text-xs font-bold block">Presencial</span>
-                  <span className="text-[10px] text-gray-400 block leading-tight">
+                  <span className="text-[10px] text-bone-muted/80 block leading-tight font-mono">
                     Julgamento ao vivo
                   </span>
                 </div>
@@ -384,7 +384,7 @@ export function ProofSubmissionModal({
           {/* Área de Comprovação por Mídia */}
           {proofType === 'media' && (
             <div className="space-y-3">
-              <label className="block text-xs font-semibold text-gray-300">
+              <label className="block text-xs font-semibold text-bone-aged">
                 Arquivo de Mídia (Foto até 5MB ou Vídeo até 50MB)
               </label>
 
@@ -401,33 +401,33 @@ export function ProofSubmissionModal({
               {!selectedFile ? (
                 <label
                   htmlFor="proof-media-upload"
-                  className="p-6 rounded-2xl border-2 border-dashed border-surface-border hover:border-ritual-flame/60 bg-void/50 cursor-pointer flex flex-col items-center justify-center gap-2 transition group"
+                  className="p-6 rounded-2xl border-2 border-dashed border-intention-deep/70 hover:border-intention-crimson bg-void/60 cursor-pointer flex flex-col items-center justify-center gap-2 transition group"
                 >
-                  <div className="w-10 h-10 rounded-full bg-surface-elevated flex items-center justify-center text-gray-400 group-hover:text-ritual-flame transition">
+                  <div className="w-10 h-10 rounded-full bg-void border border-intention-deep flex items-center justify-center text-bone-muted group-hover:text-intention-arterial group-hover:border-intention-crimson transition">
                     <Upload className="w-5 h-5" />
                   </div>
                   <div className="text-center space-y-0.5">
-                    <span className="text-xs font-bold text-gray-200 block">
+                    <span className="text-xs font-bold text-bone-aged block">
                       Toque para selecionar ou capturar mídia
                     </span>
-                    <span className="text-[11px] text-gray-500 block">
+                    <span className="text-[11px] text-bone-muted/70 block font-mono">
                       Foto (JPEG, PNG, WebP até 5MB) ou Vídeo (MP4, WebM até 50MB)
                     </span>
                   </div>
                 </label>
               ) : (
-                <div className="p-3 rounded-2xl bg-void border border-surface-border space-y-2.5">
-                  <div className="flex items-center justify-between text-xs pb-1 border-b border-surface-border/40">
+                <div className="p-3.5 rounded-2xl bg-void/90 border border-intention-deep space-y-3">
+                  <div className="flex items-center justify-between text-xs pb-1.5 border-b border-intention-deep/50">
                     <div className="flex items-center gap-1.5 truncate max-w-[80%]">
                       {isVideoFile ? (
-                        <Video className="w-4 h-4 text-ritual-flame shrink-0" />
+                        <Video className="w-4 h-4 text-intention-arterial shrink-0" />
                       ) : (
-                        <Camera className="w-4 h-4 text-ritual-gold shrink-0" />
+                        <Camera className="w-4 h-4 text-intention-flesh shrink-0" />
                       )}
-                      <span className="text-white truncate font-medium">
+                      <span className="text-bone-aged truncate font-medium">
                         {selectedFile.name}
                       </span>
-                      <span className="text-gray-500 text-[10px] shrink-0">
+                      <span className="text-bone-muted text-[10px] shrink-0 font-mono">
                         ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
                       </span>
                     </div>
@@ -436,7 +436,7 @@ export function ProofSubmissionModal({
                       <button
                         type="button"
                         onClick={handleRemoveFile}
-                        className="text-gray-400 hover:text-red-400 p-1 transition"
+                        className="text-bone-muted hover:text-intention-crimson p-1 transition"
                         title="Remover mídia"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -444,21 +444,21 @@ export function ProofSubmissionModal({
                     )}
                   </div>
 
-                  {/* Preview da Mídia */}
+                  {/* Preview da Mídia Reativa */}
                   {previewUrl && (
-                    <div className="relative rounded-xl overflow-hidden bg-black/60 max-h-56 flex items-center justify-center">
+                    <div className="relative rounded-xl overflow-hidden bg-black/80 border border-intention-deep/60 max-h-60 flex items-center justify-center">
                       {isVideoFile ? (
                         <video
                           src={previewUrl}
                           controls
-                          className="max-h-56 w-full object-contain rounded-lg"
+                          className="max-h-60 w-full object-contain rounded-lg"
                         />
                       ) : (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={previewUrl}
                           alt="Prévia da comprovação"
-                          className="max-h-56 w-full object-contain rounded-lg"
+                          className="max-h-60 w-full object-contain rounded-lg"
                         />
                       )}
                     </div>
@@ -468,20 +468,20 @@ export function ProofSubmissionModal({
 
               {/* Barra de Progresso Real de Upload (XMLHttpRequest) */}
               {uploadProgress !== null && (
-                <div className="p-3 rounded-xl bg-void/80 border border-ritual-flame/40 space-y-2">
+                <div className="p-3 rounded-xl bg-void/90 border border-intention-crimson/50 space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-gray-300 font-medium flex items-center gap-1.5">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-ritual-flame" />
+                    <span className="text-bone-aged font-medium flex items-center gap-1.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-intention-arterial" />
                       <span>{uploadPhase || 'Enviando mídia...'}</span>
                     </span>
-                    <span className="font-bold text-ritual-gold">
+                    <span className="font-bold text-bone-aged font-mono">
                       {uploadProgress}%
                     </span>
                   </div>
 
-                  <div className="w-full h-2 rounded-full bg-surface-border overflow-hidden">
+                  <div className="w-full h-2 rounded-full bg-void border border-intention-deep overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-ritual-blood to-ritual-flame transition-all duration-150 ease-out rounded-full"
+                      className="h-full bg-gradient-to-r from-intention-crimson to-intention-arterial transition-all duration-150 ease-out rounded-full"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
