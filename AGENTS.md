@@ -1,38 +1,72 @@
-# Diretrizes dos Agentes — Notivotombe (Projeto do Zero)
+# Diretrizes de Desenvolvimento e Regras do Projeto — Notivotombe
 
 Repositório Oficial: `/home/pye/Projetos/notivotombe`
 
-## 1. Organização dos Times
+---
 
-### Coordenação Técnica & Implementação
-- **Tech Lead (`agent-fd65209b-c48b-4d85-993c-01a0603ce5b2`)**:
-  - Decompõe os requisitos do projeto em tarefas estritamente atômicas.
-  - Define o contrato técnico (entradas, saídas, endpoints, regras, critérios de aceite).
-  - Delega uma única tarefa atômica por vez para o Dev Backend ou Dev Frontend.
-  - Garante que nenhum desenvolvedor pegue tarefas gigantescas sozinho.
-- **Dev Backend (`agent-cf86b031-0dee-454b-8de3-9aa02b8ba7f7`)**:
-  - Executa exclusivamente a tarefa atômica atribuída pelo Tech Lead.
-  - Cria branch `feature/<tarefa>`, implementa, roda testes e abre PR para os revisores.
-- **Dev Frontend (`agent-1c367887-9652-4c9a-b9aa-40ef01085b1c`)**:
-  - Executa exclusivamente a tarefa atômica atribuída pelo Tech Lead.
-  - Cria branch `feature/<tarefa>`, implementa, valida build e abre PR para os revisores.
+## 1. Estrutura do Monorepo e Aplicações (`apps/`)
 
-### Time de Revisão e Segurança
-- **Revisor de Código (`agent-25404892-1e69-4800-864d-7a9a2c4fe212`)**:
-  - Revisa qualidade técnica, arquitetura, tipagem e testes de cada PR.
-- **Segurança de Código / AppSec (`agent-485bfd14-ce07-4e61-9c9d-1b575c4fd30c`)**:
-  - Audita proteção de credenciais, RBAC, validação de mídia e travas de segurança.
+- Todo código executável das aplicações reside obrigatoriamente dentro do diretório `apps/`:
+  - `apps/web/`: Frontend Next.js 14 (App Router, Tailwind CSS, Lucide Icons, Socket.IO client).
+  - `apps/backend/`: Backend NestJS v12 (REST API, `TombeGateway` para WebSockets, `PurgeScheduler` com `@nestjs/schedule`, PostgreSQL via `pg`).
+- O `package.json` raiz gerencia os workspaces: `["apps/web", "apps/backend"]`.
+- Comandos npm com workspace devem utilizar o caminho completo:
+  - `npm --workspace=apps/web run lint`
+  - `npm --workspace=apps/backend run build`
+  - `npm --workspace=apps/web run build`
 
 ---
 
-## 2. Regras Estritas de Operação
-1. **Trabalho Exclusivo em `/home/pye/Projetos/notivotombe`**.
-2. **Tarefas Atômicas**: Cada desenvolvedor só pode ter 1 tarefa em aberto por vez.
-3. **Fluxo de PR**:
-   - Dev cria branch `feature/<nome-tarefa>`.
-   - Conclui a tarefa e roda testes.
-   - Commita com trailer obrigatório:
-     `Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>`
-   - Notifica Revisor de Código e Segurança de Código diretamente.
-   - Revisores dialogam com o Dev, aprovam e o PR é integrado na `master`.
-   - Tech Lead libera a próxima tarefa atômica da fila.
+## 2. Topologia de Infraestrutura & Deploy no Coolify
+
+- **Deploy Nativo via Traefik:** O roteamento reverso de HTTP (`/api`) e WebSockets (`/socket.io`) é gerenciado nativamente pelo Traefik do Coolify por meio de labels no `docker-compose.yml`. O Caddy e o arquivo `Caddyfile` foram permanentemente removidos.
+- **Topologia de 3 Serviços:**
+  - `db`: PostgreSQL 16 Alpine com volume persistente `pgdata`.
+  - `backend`: NestJS v12 na porta interna `3001` (com labels Traefik para `/api` e `/socket.io`).
+  - `web`: Next.js 14 na porta interna `3000` (com label Traefik para `/`).
+- **Eliminação de Serviços Redundantes:** Microsserviços legados externos (`realtime` e `expirer`) foram absorvidos pelo NestJS e não devem ser reintroduzidos.
+- **Hardening de Contêineres:** Todo Dockerfile multi-stage deve rodar obrigatoriamente sob usuário não-root (`USER node`) e possuir healthcheck ativo.
+
+---
+
+## 3. Regras de Negócio e Segurança
+
+### 3.1 Concorrência e Travas Atômicas
+- Desafios individuais exigem trava atômica transacional no PostgreSQL (`SELECT ... FOR UPDATE`).
+- Jamais permitir race conditions em requisições concorrentes de desafios individuais.
+- Mestres e Moderadores têm papel de julgamento e criação; a participação em desafios é restrita a `player` (`canContest = false` para admin/mod).
+
+### 3.2 Gestão de Mídias e Armazenamento Efêmero
+- **Volume Local:** Arquivos de mídia ficam em volume Docker local dedicado (`media:/data/media`), particionados por sala: `/data/media/rooms/<room_id>/<uuid>.<ext>`.
+- **Nomenclatura Defensiva:** O nome original do arquivo é descartado; salva-se apenas com `UUIDv4`, prevenindo directory traversal e colisão.
+- **Limites Rígidos de Upload:**
+  - Fotos: máximo de **5 MB**.
+  - Vídeos: máximo de **50 MB** (streaming com suporte a `Accept-Ranges` e código HTTP 206).
+- **Validação de Magic Bytes:** Obrigatório validar os bytes mágicos do cabeçalho binário via biblioteca `file-type`. Extensões e MIME types enviados pelo cliente são considerados não-confiáveis.
+- **Expurgo Automático de 24h:** O `PurgeScheduler` roda a cada hora expurgando fisicamente as pastas de mídia e registros de salas inativas após 24h.
+
+---
+
+## 4. Padrões de Testes e Qualidade
+
+### 4.1 Uso Exclusivo de `node:assert` e Scripts Nativos
+- **Sem Jest/Vitest na Raiz:** Os testes de integração e infraestrutura utilizam scripts `.mjs` nativos com o módulo `node:assert` embutido no Node.js 20+.
+- **Motivo:** Zero dependências externas, execução instantânea no CI (< 2 minutos) e ausência de conflitos entre ESM e CommonJS no monorepo.
+- **Suítes de Teste Obrigatórias:**
+  - `npm run test:infra`: Auditoria de Dockerfiles, docker-compose, Traefik, variáveis e higiene de repositório.
+  - `npm run test:integration`: Inicialização do NestJS, conexão Postgres, healthcheck e encerramento gracioso.
+
+---
+
+## 5. Padrões de Git, Commits e CI/CD
+
+1. **Trabalho Exclusivo em Branches:** Desenvolver sempre em branches de feature (`feature/<nome-tarefa>` ou `docs/<nome-tarefa>`), nunca diretamente na `master`.
+2. **Trailer Obrigatório em Todos os Commits:**
+   ```
+   Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>
+   ```
+3. **Pipeline de CI/CD Verde:** Todo PR deve ser aprovado com 100% de sucesso nos 4 jobs do GitHub Actions:
+   - `Lint & Code Style`
+   - `Infrastructure Audit`
+   - `Build Verification`
+   - `Integration & Unit Tests`
