@@ -52,8 +52,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      backend:
+        condition: service_healthy
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
+      INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:3001}
       AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
       MEDIA_DIR: ${MEDIA_DIR:-/data/media}
       NODE_ENV: ${NODE_ENV:-production}

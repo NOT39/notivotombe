@@ -18,8 +18,20 @@ export interface PresenceUser {
 
 export function getSocketUrl(): string {
   if (typeof window === 'undefined') return '';
+  if (process.env.NEXT_PUBLIC_SOCKET_URL) {
+    return process.env.NEXT_PUBLIC_SOCKET_URL;
+  }
   if (process.env.NEXT_PUBLIC_REALTIME_URL) {
     return process.env.NEXT_PUBLIC_REALTIME_URL;
+  }
+  // Em desenvolvimento local se a porta for diferente da do backend (3001)
+  if (
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1'
+  ) {
+    if (window.location.port !== '3001') {
+      return `http://${window.location.hostname}:3001`;
+    }
   }
   // Utiliza a origem do navegador para conexão via reverse proxy (Caddy /socket.io/)
   return window.location.origin;
@@ -45,6 +57,7 @@ export interface UseSocketOptions {
   onPlayerJoined?: (player: PresenceUser) => void;
   onPlayerLeft?: (player: { userId: string; username?: string }) => void;
   onRoomClosed?: (reason?: string) => void;
+  onRoomPurged?: (data?: { roomId?: string; reason?: string }) => void;
   onStateUpdate?: (data: any) => void;
 }
 
@@ -105,6 +118,14 @@ export function useSocket(roomId?: string, options?: UseSocketOptions) {
       optionsRef.current?.onRoomClosed?.(
         data?.reason || 'Câmara ritual expirada após 24h de efemeridade.',
       );
+    });
+
+    socket.on('room:purged', (data?: { roomId?: string; reason?: string }) => {
+      const reason =
+        data?.reason ||
+        'A câmara ritual expirou após o ciclo de 24 horas e foi purgada.';
+      optionsRef.current?.onRoomPurged?.(data);
+      optionsRef.current?.onRoomClosed?.(reason);
     });
 
     socket.io.on('reconnect_attempt', () => {
