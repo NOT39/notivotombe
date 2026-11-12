@@ -1,0 +1,25 @@
+{$DOMAIN} {
+    # Limite estrito de corpo para acomodar vídeos de até 50 MB + overhead de multipart
+    request_body {
+        max_size 55MB
+    }
+
+    # Cabeçalhos de segurança essenciais
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+    }
+
+    # Roteamento WebSocket para o serviço realtime
+    handle /socket.io/* {
+        reverse_proxy realtime:3001
+    }
+
+    # Roteamento padrão para a aplicação Web (Next.js)
+    handle {
+        reverse_proxy web:3000
+    }
+}
