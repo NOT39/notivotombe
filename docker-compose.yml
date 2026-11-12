@@ -29,8 +29,12 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
+      AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
+      MEDIA_DIR: ${MEDIA_DIR:-/data/media}
       PORT: "3001"
       NODE_ENV: ${NODE_ENV:-production}
+    volumes:
+      - media:${MEDIA_DIR:-/data/media}
     expose:
       - "3001"
     ports:
@@ -38,9 +42,23 @@ services:
     healthcheck:
       test:
         ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 30s
+      interval: 10s
       timeout: 5s
       retries: 3
+    labels:
+      - "coolify.managed=true"
+      - "traefik.enable=true"
+      - "traefik.http.routers.backend.rule=Host(`${DOMAIN:-localhost}`) && (PathPrefix(`/api`) || PathPrefix(`/socket.io`))"
+      - "traefik.http.routers.backend.entrypoints=http,https"
+      - "traefik.http.routers.backend.tls=true"
+      - "traefik.http.routers.backend.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.backend.priority=100"
+      - "traefik.http.services.backend.loadbalancer.server.port=3001"
+      - "traefik.http.middlewares.backend-headers.headers.customresponseheaders.Server="
+      - "traefik.http.middlewares.backend-headers.headers.customresponseheaders.X-Content-Type-Options=nosniff"
+      - "traefik.http.middlewares.backend-headers.headers.customresponseheaders.X-Frame-Options=DENY"
+      - "traefik.http.middlewares.backend-headers.headers.customresponseheaders.Referrer-Policy=no-referrer"
+      - "traefik.http.routers.backend.middlewares=backend-headers"
     networks:
       - notivotombe-net
 
@@ -57,6 +75,7 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
       INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:3001}
+      BACKEND_URL: ${BACKEND_URL:-http://backend:3001}
       AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
       MEDIA_DIR: ${MEDIA_DIR:-/data/media}
       NODE_ENV: ${NODE_ENV:-production}
@@ -70,13 +89,32 @@ services:
     healthcheck:
       test:
         ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 30s
+      interval: 10s
       timeout: 5s
       retries: 3
+    labels:
+      - "coolify.managed=true"
+      - "traefik.enable=true"
+      - "traefik.http.routers.web.rule=Host(`${DOMAIN:-localhost}`)"
+      - "traefik.http.routers.web.entrypoints=http,https"
+      - "traefik.http.routers.web.tls=true"
+      - "traefik.http.routers.web.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.web.priority=10"
+      - "traefik.http.services.web.loadbalancer.server.port=3000"
+      - "traefik.http.middlewares.web-headers.headers.customresponseheaders.Server="
+      - "traefik.http.middlewares.web-headers.headers.sslredirect=true"
+      - "traefik.http.middlewares.web-headers.headers.stsseconds=31536000"
+      - "traefik.http.middlewares.web-headers.headers.stsincludesubdomains=true"
+      - "traefik.http.middlewares.web-headers.headers.customresponseheaders.X-Content-Type-Options=nosniff"
+      - "traefik.http.middlewares.web-headers.headers.customresponseheaders.X-Frame-Options=DENY"
+      - "traefik.http.middlewares.web-headers.headers.customresponseheaders.Referrer-Policy=no-referrer"
+      - "traefik.http.middlewares.web-headers.headers.customresponseheaders.Permissions-Policy=camera=(self), microphone=(), geolocation=()"
+      - "traefik.http.routers.web.middlewares=web-headers"
     networks:
       - notivotombe-net
 
   realtime:
+    profiles: ["legacy"]
     build:
       context: ./realtime
       dockerfile: Dockerfile
@@ -96,6 +134,7 @@ services:
       - notivotombe-net
 
   expirer:
+    profiles: ["legacy"]
     build:
       context: .
       dockerfile: Dockerfile

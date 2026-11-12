@@ -33,8 +33,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3001
 
-# Cria diretório de app com permissões adequadas para o usuário non-root 'node'
-RUN chown -R node:node /app
+# Cria diretórios de app e mídia com permissões adequadas para o usuário non-root 'node'
+RUN mkdir -p /data/media /app && chown -R node:node /data/media /app
 
 # Usuário de sistema sem privilégios de root (Alpine Node image default UID 1000)
 USER node

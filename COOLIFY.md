@@ -1,0 +1,104 @@
+# Guia de Deploy Nativo no Coolify — Notivotombe
+
+Este guia documenta o procedimento completo e padronizado para implantar o **Notivotombe** em qualquer instância do [Coolify](https://coolify.io) utilizando o `docker-compose.yml` nativo com proxy reverso gerenciado via Traefik.
+
+---
+
+## 1. Arquitetura no Coolify
+
+O deploy é composto pelos seguintes containers na mesma rede interna (`notivotombe-net`):
+
+1. **`web` (Next.js 14):**
+   - Roda como usuário sem privilégios (`node`).
+   - Escuta na porta interna `3000`.
+   - Traefik roteia o tráfego HTTP padrão (`Host: seu-dominio.com`) para este serviço.
+   - Aplica migrações idempotentes no startup (`scripts/migrate.mjs`).
+
+2. **`backend` (NestJS 12):**
+   - Roda como usuário sem privilégios (`node`).
+   - Escuta na porta interna `3001`.
+   - Traefik roteia tráfego com `PathPrefix(/api)` e `PathPrefix(/socket.io)` com prioridade elevada (`priority=100`) diretamente para o backend.
+   - Persiste fotos e vídeos de desafios no volume Docker nomeado `media`.
+
+3. **`db` (PostgreSQL 16 Alpine):**
+   - Banco relacional com persistência no volume Docker `pgdata`.
+   - Inicialização com scripts de schema e migrations via `/docker-entrypoint-initdb.d`.
+   - Healthcheck ativo com `pg_isready`.
+
+4. **Serviços Legados (`realtime` e `expirer`):**
+   - Marcados com `profiles: ["legacy"]`.
+   - **Não sobem por padrão** no Coolify, pois o gateway WebSocket (`TombeGateway`) e o expurgador de arquivos temporários (`PurgeService`) foram consolidados dentro do NestJS no serviço `backend`.
+
+---
+
+## 2. Passo a Passo de Deploy no Painel do Coolify
+
+### Passo 1: Criar uma Nova Aplicação
+1. Acesse o painel da sua instância Coolify.
+2. Navegue até o seu **Project** e selecione o **Environment** desejado (ex.: `Production`).
+3. Clique em **+ New Resource** e selecione **Docker Compose**.
+4. Conecte o repositório Git do projeto (`notivotombe`) e selecione a branch desejada (ex.: `master` ou `main`).
+
+### Passo 2: Configuração do Compose e Base Directory
+1. Em **Base Directory**, configure `/` (raiz do repositório).
+2. Em **Docker Compose Location**, mantenha `/docker-compose.yml`.
+
+### Passo 3: Configurar Variáveis de Ambiente (.env)
+No painel de **Environment Variables** da aplicação no Coolify, defina as seguintes chaves obrigatórias:
+
+```env
+# Domínio público apontado para o seu servidor Coolify
+DOMAIN=tombe.seu-dominio.com
+
+# Segredo de autenticação JWT e criptografia de sessões (mínimo 32 caracteres)
+# Pode ser gerado com: openssl rand -hex 32
+AUTH_SECRET=sua_chave_secreta_super_segura_com_mais_de_32_caracteres
+
+# Credenciais do banco PostgreSQL
+POSTGRES_USER=notivotombe
+POSTGRES_DB=notivotombe
+POSTGRES_PASSWORD=defina_uma_senha_forte_para_o_postgres
+
+# String de conexão do banco usada pelos serviços backend e web
+DATABASE_URL=postgres://notivotombe:defina_uma_senha_forte_para_o_postgres@db:5432/notivotombe
+
+# Diretório e volume de mídias
+MEDIA_DIR=/data/media
+
+# Modo de execução
+NODE_ENV=production
+
+# URLs de roteamento interno
+INTERNAL_API_URL=http://backend:3001
+BACKEND_URL=http://backend:3001
+```
+
+### Passo 4: Configuração de Domínio e SSL no Coolify
+1. Nas configurações do serviço `web`, adicione o seu FQDN (ex.: `https://tombe.seu-dominio.com`).
+2. O Coolify integrará automaticamente as labels Traefik para emissão e renovação automática de certificados SSL gratuitos via Let's Encrypt.
+3. Como as labels de Traefik já estão declaradas no `docker-compose.yml`:
+   - Todas as requisições para `https://tombe.seu-dominio.com/api/*` e `https://tombe.seu-dominio.com/socket.io/*` serão encaminhadas de forma transparente para o `backend`.
+   - O restante da aplicação será entregue pelo `web` (Next.js).
+
+### Passo 5: Deploy
+1. Clique em **Deploy**.
+2. Acompanhe os logs da build e inicialização.
+3. O healthcheck garantirá que o serviço `web` só receba tráfego após o `backend` e o `db` estarem totalmente saudáveis e operacionais.
+
+---
+
+## 3. Verificação Pós-Deploy
+
+Para confirmar a saúde da implantação:
+
+1. **Healthcheck do Backend:**
+   ```bash
+   curl -i https://tombe.seu-dominio.com/api/health
+   # Retorno esperado: HTTP 200 {"status":"ok","database":"connected",...}
+   ```
+
+2. **Acesso Web:**
+   Acesse `https://tombe.seu-dominio.com` no navegador e verifique a renderização da tela de entrada / criação de sala.
+
+3. **Conexão Realtime:**
+   Ao entrar em uma sala de jogo, o badge de presença exibirá status **"Conectado"** (verde), indicando que o handshake WebSocket em `/socket.io/` foi estabelecido com sucesso através do Traefik.
