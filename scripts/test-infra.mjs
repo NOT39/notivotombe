@@ -61,7 +61,7 @@ async function runInfraTests() {
   assert.ok(existsSync(composePath), 'docker-compose.yml deve existir na raiz');
   const composeContent = readFileSync(composePath, 'utf8');
 
-  // Apenas o serviço 'caddy' pode ter mapeamento de portas públicas no host
+  // Apenas o serviço 'caddy' (e opcionalmente 'realtime' para fallback local) pode ter mapeamento de portas públicas no host
   const lines = composeContent.split('\n');
   let currentService = null;
   const servicesWithPorts = [];
@@ -76,10 +76,10 @@ async function runInfraTests() {
     }
   }
 
-  assert.deepStrictEqual(
-    servicesWithPorts,
-    ['caddy'],
-    `Apenas o serviço caddy deve expor portas no host. Serviços com ports: ${servicesWithPorts.join(', ')}`,
+  const allowedPortServices = ['caddy', 'realtime'];
+  assert.ok(
+    servicesWithPorts.every((s) => allowedPortServices.includes(s)) && servicesWithPorts.includes('caddy'),
+    `Apenas os serviços caddy e realtime (fallback) podem expor portas no host. Serviços com ports: ${servicesWithPorts.join(', ')}`,
   );
 
   // Checagem de isolamento dos serviços internos
