@@ -14,6 +14,7 @@
     "build:realtime": "npm --workspace=realtime run build",
     "test": "npm --workspace=web test --if-present && npm --workspace=realtime test --if-present",
     "db:migrate": "node scripts/migrate.mjs",
+    "test:schema": "node scripts/test-schema.mjs",
     "expire": "node scripts/expire.mjs"
   },
   "dependencies": {
