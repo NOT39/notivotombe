@@ -1,6 +1,7 @@
 import * as argon2 from 'argon2';
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
+import type { NextRequest } from 'next/server';
 import type { UserRole } from '@/types/database';
 
 export const AUTH_COOKIE_NAME = 'notivotombe_session';
@@ -94,15 +95,33 @@ export async function setSessionCookie(payload: SessionPayload): Promise<string>
 }
 
 /**
- * Obtém a sessão autenticada a partir do cookie da requisição.
+ * Obtém a sessão autenticada a partir do cookie ou do cabeçalho Authorization da requisição.
  */
-export async function getSession(): Promise<SessionPayload | null> {
-  const cookieStore = cookies();
-  const tokenCookie = cookieStore.get(AUTH_COOKIE_NAME);
-  if (!tokenCookie || !tokenCookie.value) {
+export async function getSession(req?: NextRequest): Promise<SessionPayload | null> {
+  if (req) {
+    const authHeader = req.headers.get('authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.substring(7);
+      const session = await verifySessionToken(token);
+      if (session) return session;
+    }
+    const reqCookie = req.cookies.get(AUTH_COOKIE_NAME);
+    if (reqCookie && reqCookie.value) {
+      const session = await verifySessionToken(reqCookie.value);
+      if (session) return session;
+    }
+  }
+
+  try {
+    const cookieStore = cookies();
+    const tokenCookie = cookieStore.get(AUTH_COOKIE_NAME);
+    if (!tokenCookie || !tokenCookie.value) {
+      return null;
+    }
+    return verifySessionToken(tokenCookie.value);
+  } catch {
     return null;
   }
-  return verifySessionToken(tokenCookie.value);
 }
 
 /**

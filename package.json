@@ -18,6 +18,7 @@
     "test:auth": "node scripts/test-auth.mjs",
     "test:realtime": "node scripts/test-realtime.mjs",
     "test:challenges": "node scripts/test-challenges.mjs",
+    "test:reservations": "node scripts/test-reservations.mjs",
     "expire": "node scripts/expire.mjs"
   },
   "dependencies": {
