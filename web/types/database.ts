@@ -89,3 +89,34 @@ export interface Submission {
   created_at: Date;
   updated_at: Date;
 }
+
+export interface PendingSubmission {
+  id: string;
+  room_id: string;
+  challenge_id: string;
+  user_id: string;
+  proof_type: ProofType;
+  media_path: string | null;
+  description: string | null;
+  status: SubmissionStatus;
+  created_at: Date | string;
+  updated_at: Date | string;
+  username: string;
+  user_role: UserRole;
+  challenge_title: string;
+  challenge_type: ChallengeType;
+  challenge_reward?: string;
+  section_title?: string;
+}
+
+export interface BlockedUserRecord {
+  challenge_id: string;
+  user_id: string;
+  room_id: string;
+  rejected_at: Date | string;
+  username: string;
+  user_role: UserRole;
+  challenge_title: string;
+  challenge_type: ChallengeType;
+  section_title?: string;
+}

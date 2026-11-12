@@ -1,12 +1,14 @@
 'use client';
 
 import React from 'react';
-import { Crown, Sparkles, Shield, Layers } from 'lucide-react';
+import { Crown, Sparkles, Shield, Layers, Scale } from 'lucide-react';
 
 interface AdminToolbarProps {
   onOpenCreateSection: () => void;
   onOpenCreateChallenge: () => void;
   onOpenManagePlayers: () => void;
+  onOpenModerationQueue?: () => void;
+  pendingSubmissionsCount?: number;
   className?: string;
 }
 
@@ -14,6 +16,8 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
   onOpenCreateSection,
   onOpenCreateChallenge,
   onOpenManagePlayers,
+  onOpenModerationQueue,
+  pendingSubmissionsCount = 0,
   className = '',
 }) => {
   return (
@@ -30,7 +34,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <button
           type="button"
           onClick={onOpenCreateSection}
@@ -60,7 +64,25 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
           <Shield className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span className="truncate">Conselho</span>
         </button>
+
+        {onOpenModerationQueue && (
+          <button
+            type="button"
+            onClick={onOpenModerationQueue}
+            className="btn-secondary py-2 px-2.5 text-xs flex items-center justify-center gap-1.5 truncate border-ritual-flame/40 text-ritual-flame hover:bg-ritual-flame/10"
+            title="Abrir tribunal de moderação e julgar provas"
+          >
+            <Scale className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Tribunal</span>
+            {pendingSubmissionsCount > 0 && (
+              <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-ritual-flame text-white animate-pulse">
+                {pendingSubmissionsCount}
+              </span>
+            )}
+          </button>
+        )}
       </div>
     </div>
   );
 };
+

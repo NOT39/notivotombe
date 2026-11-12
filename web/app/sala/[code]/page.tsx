@@ -12,6 +12,10 @@ import { CreateChallengeModal } from '@/components/admin/CreateChallengeModal';
 import { ManagePlayersModal } from '@/components/admin/ManagePlayersModal';
 import { ChallengeBoard } from '@/components/challenges';
 import {
+  ModerationQueueModal,
+  ModeratorToolbar,
+} from '@/components/moderation';
+import {
   Section,
   Challenge,
   ChallengeWithDetails,
@@ -48,6 +52,9 @@ export default function SalaLivePage() {
   const [isCreateSectionOpen, setIsCreateSectionOpen] = useState(false);
   const [isCreateChallengeOpen, setIsCreateChallengeOpen] = useState(false);
   const [isManagePlayersOpen, setIsManagePlayersOpen] = useState(false);
+  const [isModerationQueueOpen, setIsModerationQueueOpen] = useState(false);
+  const [pendingSubmissionsCount, setPendingSubmissionsCount] =
+    useState<number>(0);
 
   // Busca dados da sessão autenticada (se existir)
   useEffect(() => {
@@ -64,6 +71,23 @@ export default function SalaLivePage() {
       })
       .catch(() => {});
   }, []);
+
+  const isAdmin = currentUser?.role === 'admin';
+  const isModerator = currentUser?.role === 'moderator';
+  const canModerate = isAdmin || isModerator;
+
+  // Busca contagem de submissões pendentes para moderadores e administradores
+  const fetchPendingCount = useCallback(() => {
+    if (!roomCode || !canModerate) return;
+    fetch(`/api/rooms/${roomCode}/submissions/pending`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.submissions) {
+          setPendingSubmissionsCount(data.submissions.length);
+        }
+      })
+      .catch(() => {});
+  }, [roomCode, canModerate]);
 
   // Busca seções e desafios da sala
   const refreshSections = useCallback(() => {
@@ -90,7 +114,8 @@ export default function SalaLivePage() {
   useEffect(() => {
     refreshSections();
     refreshChallenges();
-  }, [refreshSections, refreshChallenges]);
+    fetchPendingCount();
+  }, [refreshSections, refreshChallenges, fetchPendingCount]);
 
   const { status, error, presenceList } = useSocket(roomCode, {
     onPlayerJoined: (player) => {
@@ -120,8 +145,6 @@ export default function SalaLivePage() {
   const handleChallengeCreated = (_newCh: Challenge) => {
     refreshChallenges();
   };
-
-  const isAdmin = currentUser?.role === 'admin';
 
   return (
     <div className="flex flex-col gap-5 py-2">
@@ -190,6 +213,16 @@ export default function SalaLivePage() {
           onOpenCreateSection={() => setIsCreateSectionOpen(true)}
           onOpenCreateChallenge={() => setIsCreateChallengeOpen(true)}
           onOpenManagePlayers={() => setIsManagePlayersOpen(true)}
+          onOpenModerationQueue={() => setIsModerationQueueOpen(true)}
+          pendingSubmissionsCount={pendingSubmissionsCount}
+        />
+      )}
+
+      {/* Moderator Action Toolbar (Conselho Moderador) */}
+      {isModerator && !isAdmin && (
+        <ModeratorToolbar
+          onOpenModerationQueue={() => setIsModerationQueueOpen(true)}
+          pendingSubmissionsCount={pendingSubmissionsCount}
         />
       )}
 
@@ -244,6 +277,22 @@ export default function SalaLivePage() {
         roomCode={roomCode}
         currentUserId={currentUser?.id}
         presenceUsers={presenceList}
+      />
+
+      {/* Tribunal de Moderação e Julgamento (FE-07) */}
+      <ModerationQueueModal
+        isOpen={isModerationQueueOpen}
+        onClose={() => {
+          setIsModerationQueueOpen(false);
+          fetchPendingCount();
+          refreshChallenges();
+        }}
+        roomCode={roomCode}
+        currentUserRole={currentUser?.role}
+        onJudged={() => {
+          fetchPendingCount();
+          refreshChallenges();
+        }}
       />
     </div>
   );
