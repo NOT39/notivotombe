@@ -13,9 +13,9 @@ async function testSchemaConstraints() {
   const pool = new pg.Pool({ connectionString: databaseUrl });
   const client = await pool.connect();
 
-  try {
-    await client.query('BEGIN');
+  let createdRoomId = null;
 
+  try {
     // 1. Criação de Sala com código aleatório para garantir idempotência em múltiplas execuções
     const randomCode = 'T_' + Math.random().toString(36).substring(2, 8).toUpperCase();
     const roomRes = await client.query(
@@ -23,6 +23,7 @@ async function testSchemaConstraints() {
       [randomCode, 'Câmara Ritual da Festa'],
     );
     const room = roomRes.rows[0];
+    createdRoomId = room.id;
     assert.ok(room.id, 'Sala deve possuir id UUID');
     assert.strictEqual(room.code, randomCode);
 
@@ -41,9 +42,16 @@ async function testSchemaConstraints() {
       );
     } catch (err) {
       duplicateBlocked = true;
-      assert.ok(err.message.includes('uq_room_users_username_lower'), 'Deve violar índice de unicidade case-insensitive');
+      assert.ok(
+        err.message.includes('uq_room_users_username_lower'),
+        'Deve violar índice de unicidade case-insensitive',
+      );
     }
-    assert.strictEqual(duplicateBlocked, true, 'Não deve permitir usernames duplicados na mesma sala');
+    assert.strictEqual(
+      duplicateBlocked,
+      true,
+      'Não deve permitir usernames duplicados na mesma sala',
+    );
 
     // 3. Seção e Desafio
     const secRes = await client.query(
@@ -66,7 +74,6 @@ async function testSchemaConstraints() {
 
     let lockConflict = false;
     try {
-      // Outro usuário tenta travar o mesmo desafio
       const user2Res = await client.query(
         `INSERT INTO room_users (room_id, username, role) VALUES ($1, $2, $3) RETURNING id`,
         [room.id, 'IniciadoDois', 'player'],
@@ -77,9 +84,16 @@ async function testSchemaConstraints() {
       );
     } catch (err) {
       lockConflict = true;
-      assert.ok(err.message.includes('challenge_locks_pkey'), 'Chave primária deve impedir lock concorrente');
+      assert.ok(
+        err.message.includes('challenge_locks_pkey'),
+        'Chave primária deve impedir lock concorrente',
+      );
     }
-    assert.strictEqual(lockConflict, true, 'Lock atômico deve proteger o desafio contra disputas concorrentes');
+    assert.strictEqual(
+      lockConflict,
+      true,
+      'Lock atômico deve proteger o desafio contra disputas concorrentes',
+    );
 
     // 5. Validação de constraint chk_submissions_media_required
     let mediaConstraintBlocked = false;
@@ -90,20 +104,29 @@ async function testSchemaConstraints() {
       );
     } catch (err) {
       mediaConstraintBlocked = true;
-      assert.ok(err.message.includes('chk_submissions_media_required'), 'Deve exigir media_path quando proof_type for media');
+      assert.ok(
+        err.message.includes('chk_submissions_media_required'),
+        'Deve exigir media_path quando proof_type for media',
+      );
     }
-    assert.strictEqual(mediaConstraintBlocked, true, 'Constraint de mídia obrigatória funcionando');
+    assert.strictEqual(
+      mediaConstraintBlocked,
+      true,
+      'Constraint de mídia obrigatória funcionando',
+    );
 
-    // Desfaz as alterações do teste para manter o banco limpo e garantir idempotência
-    await client.query('ROLLBACK');
-
-    console.log('✅ TODAS AS CONSTRAINTS E REGRAS DO SCHEMA POSTGRESQL FORAM VALIDADAS COM SUCESSO!');
-  } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {}
-    throw err;
+    console.log(
+      '✅ TODAS AS CONSTRAINTS E REGRAS DO SCHEMA POSTGRESQL FORAM VALIDADAS COM SUCESSO!',
+    );
   } finally {
+    // Limpeza por cascata (ON DELETE CASCADE) de toda a sala de teste criada
+    if (createdRoomId) {
+      try {
+        await client.query('DELETE FROM rooms WHERE id = $1', [createdRoomId]);
+      } catch (cleanupErr) {
+        console.warn('[Test Schema] Aviso ao limpar sala de teste:', cleanupErr);
+      }
+    }
     client.release();
     await pool.end();
   }
