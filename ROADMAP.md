@@ -18,7 +18,7 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 - [x] **FE-01**: Scaffolding da aplicação Next.js (Tailwind CSS, TypeScript, estrutura base de diretórios `web/` com layout e theme).
 
 ### Fase 2: Banco de Dados & Autenticação
-- [ ] **BE-02**: Estrutura do Banco de Dados PostgreSQL (Migrations com Drizzle ou Prisma / pg puro): Tabelas de `rooms`, `users`/`players`, `sections`, `challenges`, `requests`, `media`.
+- [x] **BE-02**: Estrutura do Banco de Dados PostgreSQL (Migrations com Drizzle ou Prisma / pg puro): Tabelas de `rooms`, `users`/`players`, `sections`, `challenges`, `requests`, `media`.
 - [ ] **BE-03**: Módulo de Autenticação & Sessão (JWT / Cookies `httpOnly` seguros com Argon2id para Admin e identificação de Jogadores conforme D-01).
 - [ ] **FE-02**: Telas de Entrada: Criar Sala (Admin) e Entrar na Sala (Jogador por código/link) com avisos de termos/idade (D-04).
 
