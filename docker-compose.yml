@@ -16,6 +16,33 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - notivotombe-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
+      PORT: "3001"
+      NODE_ENV: ${NODE_ENV:-production}
+    expose:
+      - "3001"
+    ports:
+      - "${PORT_BACKEND:-3001}:3001"
+    healthcheck:
+      test:
+        ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - notivotombe-net
 
   web:
     build:
@@ -43,6 +70,8 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+    networks:
+      - notivotombe-net
 
   realtime:
     build:
@@ -57,9 +86,11 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
       PORT: "3001"
     ports:
-      - "${PORT_REALTIME:-3001}:3001"
+      - "${PORT_REALTIME:-3002}:3001"
     expose:
       - "3001"
+    networks:
+      - notivotombe-net
 
   expirer:
     build:
@@ -75,6 +106,12 @@ services:
     volumes:
       - media:${MEDIA_DIR:-/data/media}
     command: ["sh", "-c", "while true; do node scripts/expire.mjs || true; sleep 300; done"]
+    networks:
+      - notivotombe-net
+
+networks:
+  notivotombe-net:
+    driver: bridge
 
 volumes:
   pgdata:
