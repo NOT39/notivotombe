@@ -33,7 +33,7 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 
 ### Fase 5: Conclusão, Mídia e Moderação
 - [x] **BE-06**: Fluxo de Requisição de Desafio e Reserva Atômica (D-02: primeiro que pede bloqueia individualmente; concorrência transacional).
-- [ ] **BE-07**: Endpoint de Upload de Mídia com validação de bytes mágicos (`file-type`), limites (5MB foto / 50MB vídeo - D-05) e armazenamento em volume local.
+- [x] **BE-07**: Endpoint de Upload de Mídia com validação de bytes mágicos (`file-type`), limites (5MB foto / 50MB vídeo - D-05) e armazenamento em volume local.
 - [ ] **FE-06**: Modal de Envio de Prova (Upload com progresso e preview / solicitação presencial).
 - [ ] **FE-07**: Fila de Moderação (Aprovação/Rejeição para Admin e Moderadores; liberação de bloqueio conforme D-03).
 - [ ] **BE-08**: Ações de Julgamento (Aprovação, Rejeição com bloqueio por sala D-07, Liberação pelo Admin).
