@@ -20,6 +20,7 @@
     "test:challenges": "node scripts/test-challenges.mjs",
     "test:reservations": "node scripts/test-reservations.mjs",
     "test:upload": "node scripts/test-upload.mjs",
+    "test:judging": "node scripts/test-judging.mjs",
     "expire": "node scripts/expire.mjs"
   },
   "dependencies": {

@@ -63,7 +63,23 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         return NextResponse.json({ error: 'Câmara ritual expirada.' }, { status: 410 });
       }
 
-      // 2. Regra RF-18: Jogador só pode ter uma requisição/submissão pendente por vez
+      // 2. Regra D-03 / D-07: Usuário rejeitado fica bloqueado até liberação pelo Admin
+      const rejectionCheck = await client.query(
+        `SELECT 1 FROM challenge_rejections WHERE challenge_id = $1 AND user_id = $2`,
+        [challengeId, session.userId],
+      );
+
+      if (rejectionCheck.rows.length > 0) {
+        return NextResponse.json(
+          {
+            error:
+              'Você foi rejeitado neste desafio e seu acesso está bloqueado nesta câmara até liberação pelo Administrador (D-03/D-07).',
+          },
+          { status: 403 },
+        );
+      }
+
+      // 3. Regra RF-18: Jogador só pode ter uma requisição/submissão pendente por vez
       const pendingSubRes = await client.query(
         `SELECT id, challenge_id FROM submissions
           WHERE user_id = $1 AND room_id = $2 AND status = 'pending'`,
