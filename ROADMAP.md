@@ -39,6 +39,6 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 - [x] **BE-08**: Ações de Julgamento (Aprovação, Rejeição com bloqueio por sala D-07, Liberação pelo Admin).
 
 ### Fase 6: Ciclo de Vida, Expurgo & Fechamento
-- [ ] **BE-09**: Worker de expurgo (`scripts/expire.mjs`) para limpeza de salas e mídias órfãs após inatividade de 24h (D-06).
+- [x] **BE-09**: Worker de expurgo (`scripts/expire.mjs`) para limpeza de salas e mídias órfãs após inatividade de 24h (D-06).
 - [ ] **FE-08**: Tela de Encerramento da Sala e Polimento Final de UX Mobile.
 - [ ] **BE-10**: Configuração final do Caddyfile, limites de payload (55MB) e auditoria de segurança self-host.
