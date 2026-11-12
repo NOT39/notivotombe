@@ -19,8 +19,8 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 
 ### Fase 2: Banco de Dados & Autenticação
 - [x] **BE-02**: Estrutura do Banco de Dados PostgreSQL (Migrations com Drizzle ou Prisma / pg puro): Tabelas de `rooms`, `users`/`players`, `sections`, `challenges`, `requests`, `media`.
-- [ ] **BE-03**: Módulo de Autenticação & Sessão (JWT / Cookies `httpOnly` seguros com Argon2id para Admin e identificação de Jogadores conforme D-01).
-- [ ] **FE-02**: Telas de Entrada: Criar Sala (Admin) e Entrar na Sala (Jogador por código/link) com avisos de termos/idade (D-04).
+- [x] **BE-03**: Módulo de Autenticação & Sessão (JWT / Cookies `httpOnly` seguros com Argon2id para Admin e identificação de Jogadores conforme D-01).
+- [x] **FE-02**: Telas de Entrada: Criar Sala (Admin) e Entrar na Sala (Jogador por código/link) com avisos de termos/idade (D-04).
 
 ### Fase 3: Tempo Real & Presença
 - [ ] **BE-04**: Servidor Realtime (`realtime/` com Socket.IO) conectado ao banco/sessão para salas e presença em tempo real.
