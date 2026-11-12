@@ -72,3 +72,4 @@ Repositório Oficial: `/home/pye/Projetos/notivotombe`
    - `Build Verification`
    - `Integration & Unit Tests`
 4. **Proibição Estrita de Merge Automático:** Nenhum agente deve executar o merge de Pull Requests no GitHub (`gh pr merge` é vedado). O ciclo de automação encerra-se na abertura do PR e validação do CI verde. A aprovação e o merge na branch principal são prerrogativas exclusivas do usuário.
+5. **Destino Obrigatório de Pull Requests para a Branch `dev`:** Todo e qualquer Pull Request deve ser aberto tendo como branch base/destino a `dev` (nunca diretamente na `master`). A branch `master` é reservada para o ambiente de produção e só recebe alterações promovidas a partir de `dev` sob aprovação expressa do usuário. Cada PR aberto contra `dev` gera automaticamente seu ambiente efêmero de preview no Coolify (`https://pr-{{pr_id}}.preview...`).
