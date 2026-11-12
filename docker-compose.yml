@@ -10,6 +10,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-notivotombe} -d ${POSTGRES_DB:-notivotombe}"]
       interval: 10s
@@ -31,6 +32,7 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
     volumes:
       - media:${MEDIA_DIR:-/data/media}
+    command: ["sh", "-c", "node scripts/migrate.mjs && npm --workspace=web run start"]
     expose:
       - "3000"
     healthcheck:
@@ -59,9 +61,9 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "${PORT_HTTP:-80}:80"
+      - "${PORT_HTTPS:-443}:443"
+      - "${PORT_HTTPS:-443}:443/udp"
     environment:
       DOMAIN: ${DOMAIN:-localhost}
     volumes:
