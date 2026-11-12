@@ -30,7 +30,7 @@ lerna-debug.log*
 /data/
 /data/media/
 pgdata/
-media/
+/media/
 caddy_data/
 caddy_config/
 

@@ -19,9 +19,11 @@
     "test:realtime": "node scripts/test-realtime.mjs",
     "test:challenges": "node scripts/test-challenges.mjs",
     "test:reservations": "node scripts/test-reservations.mjs",
+    "test:upload": "node scripts/test-upload.mjs",
     "expire": "node scripts/expire.mjs"
   },
   "dependencies": {
+    "file-type": "^22.3.0",
     "pg": "^8.11.5"
   },
   "devDependencies": {
