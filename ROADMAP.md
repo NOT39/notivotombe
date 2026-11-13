@@ -24,8 +24,8 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 - [x] **FE-02**: Telas de Entrada: Criar Sala (Admin) e Entrar na Sala (Jogador por código/link) com avisos de termos/idade (D-04).
 
 ### Fase 3: Tempo Real & Presença
-- [x] **BE-04**: Servidor Realtime (`realtime/` com Socket.IO) conectado ao banco/sessão para salas e presença em tempo real.
-- [x] **FE-03**: Integração do Cliente Socket.IO no Frontend com listagem de jogadores online e status de conexão.
+- [x] **BE-04**: Presença da sala em tempo real. O transporte atual é o stream SSE do NestJS (`GET /api/rooms/:code/events`), no lugar do antigo serviço Socket.IO.
+- [x] **FE-03**: Cliente de presença no frontend, com lista de quem está online e status da conexão SSE.
 
 ### Fase 4: Gestão da Sala & Desafios
 - [x] **BE-05**: Endpoints de Gestão da Sala (Criação de seções, desafios, tipos de desafio, recompensas em texto livre conforme D-09).
@@ -43,7 +43,7 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 - [x] **BE-09**: Worker de expurgo (`scripts/expire.mjs`) para limpeza de salas e mídias órfãs após inatividade de 24h (D-06).
 - [x] **FE-08**: Tela de Encerramento da Sala e Polimento Final de UX Mobile.
 - [x] **BE-10**: Configuração final do Caddyfile, limites de payload (55MB) e auditoria de segurança self-host.
-- [x] **BE-11**: Broadcast em tempo real de eventos de estado da câmara via Socket.IO (`room:state_change` -> `room:state_update`).
+- [x] **BE-11**: Atualização em tempo real do estado da câmara. O cliente não retransmite mais `room:state_change`; os endpoints publicam eventos SSE e a página busca de novo o GET correspondente.
 - [x] **FE-09**: Bloqueio de participação em desafios para Mestre e Moderador (`canContest` restrito a `player`).
 - [x] **FE-10**: Layout 1:1 dual-column com `SacrificeTablePanel` in-page e formulário colapsável inline.
 - [x] **BE-12**: Trava atômica direta na submissão de desafios individuais e desativação de reserva prévia isolada.

@@ -23,6 +23,7 @@ export function useRoomEvents(
 
   const snapshotReadyRef = useRef(options.snapshotReady);
   snapshotReadyRef.current = options.snapshotReady;
+  const bufferingRef = useRef(false);
   const bufferRef = useRef<RoomSseEvent[]>([]);
   const actionsRef = options.actionsRef;
   const receiverRef = useRef(createRoomEventReceiver());
@@ -65,7 +66,7 @@ export function useRoomEvents(
         return;
       }
       if (!parsed || typeof parsed.type !== 'string') return;
-      if (!snapshotReadyRef.current) {
+      if (!snapshotReadyRef.current || bufferingRef.current) {
         bufferRef.current.push(parsed);
         return;
       }
@@ -78,13 +79,24 @@ export function useRoomEvents(
       setStatus('connected');
       setError(null);
       if (opens > 1) {
-        actionsRef.current.catchUp();
+        bufferingRef.current = true;
+        Promise.resolve(actionsRef.current.catchUp()).finally(() => {
+          bufferingRef.current = false;
+          const pending = bufferRef.current.splice(0);
+          for (const event of pending) {
+            dispatch(event);
+          }
+        });
       }
     };
     source.onerror = () => {
       if (source.readyState === EventSource.CLOSED) {
         setStatus('error');
         setError('Falha ao conectar ao servidor em tempo real.');
+        return;
+      }
+      if (opens > 0) {
+        setStatus('disconnected');
         return;
       }
       setStatus('connecting');

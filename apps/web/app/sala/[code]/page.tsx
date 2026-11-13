@@ -231,10 +231,7 @@ export default function SalaLivePage() {
       setIsRoomClosed(true);
       if (reason) setClosureReason(reason);
     },
-    catchUp: () => {
-      setSnapshotReady(false);
-      refreshAllState().finally(() => setSnapshotReady(true));
-    },
+    catchUp: () => refreshAllState(),
   };
 
   const { status, error, presenceList } = useRoomEvents(roomCode, {

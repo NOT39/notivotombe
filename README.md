@@ -42,8 +42,8 @@ notivotombe/
 ```
 
 ### Tecnologias Utilizadas
-- **Frontend (`apps/web`):** Next.js 14, React 18, Tailwind CSS, Framer Motion, Socket.IO Client.
-- **Backend (`apps/backend`):** NestJS v12, Node.js 20, TypeScript, Socket.IO Gateway, `@nestjs/schedule`, Argon2id e JWT.
+- **Frontend (`apps/web`):** Next.js 14, React 18, Tailwind CSS, Framer Motion, SSE da sala.
+- **Backend (`apps/backend`):** NestJS v12, Node.js 20, TypeScript, stream SSE, `@nestjs/schedule`, Argon2id e JWT.
 - **Banco de Dados:** PostgreSQL 16 Alpine com migrations puras SQL gerenciadas pelo `node-pg`.
 - **Infraestrutura:** Docker, Docker Compose, Traefik (via Coolify).
 

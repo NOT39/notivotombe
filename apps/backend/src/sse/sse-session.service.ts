@@ -5,9 +5,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
-import { jwtVerify } from 'jose';
 import { DatabaseService } from '../database/database.service';
-import { AUTH_COOKIE_NAME, SessionPayload, UserRole } from '../common/types';
+import { UserRole } from '../common/types';
+import { decodeSessionToken, readRequestToken } from '../common/session-token';
 
 export interface SsePrincipal {
   userId: string;
@@ -21,19 +21,16 @@ export class SseSessionService {
   constructor(private readonly db: DatabaseService) {}
 
   async authenticate(req: Request, roomCode: string): Promise<SsePrincipal> {
-    const token = this.extractToken(req);
+    const token = readRequestToken(req);
     if (!token) {
       throw new UnauthorizedException(
         'Autenticação requerida: token de sessão ausente.',
       );
     }
 
-    let session: SessionPayload;
+    let session;
     try {
-      const { payload } = await jwtVerify(token, this.getAuthSecretKey(), {
-        algorithms: ['HS256'],
-      });
-      session = payload as unknown as SessionPayload;
+      session = await decodeSessionToken(token);
     } catch (err: any) {
       throw new UnauthorizedException(
         `Falha na autenticação: ${err?.message || 'token inválido'}`,
@@ -97,34 +94,5 @@ export class SseSessionService {
       username: userRow.username,
       role: userRow.role as UserRole,
     };
-  }
-
-  private extractToken(req: Request): string | null {
-    const authHeader = req.headers['authorization'];
-    if (
-      authHeader &&
-      typeof authHeader === 'string' &&
-      authHeader.startsWith('Bearer ')
-    ) {
-      const token = authHeader.substring(7).trim();
-      return token || null;
-    }
-    const cookieToken = req.cookies?.[AUTH_COOKIE_NAME];
-    return typeof cookieToken === 'string' && cookieToken ? cookieToken : null;
-  }
-
-  private getAuthSecretKey(): Uint8Array {
-    const secret = process.env.AUTH_SECRET;
-    if (!secret || secret.length < 32) {
-      if (process.env.NODE_ENV === 'production') {
-        throw new Error(
-          'AUTH_SECRET deve conter pelo menos 32 caracteres em produção.',
-        );
-      }
-      return new TextEncoder().encode(
-        'chave-padrao-de-desenvolvimento-notivotombe-32chars',
-      );
-    }
-    return new TextEncoder().encode(secret);
   }
 }

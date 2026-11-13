@@ -24,7 +24,7 @@ export interface RoomRefreshActions {
   fetchPendingSubmissions: () => void;
   fetchAuthMe: () => void;
   closeRoom: (reason?: string) => void;
-  catchUp: () => void;
+  catchUp: () => void | Promise<unknown>;
 }
 
 export interface RoomPageActions extends RoomRefreshActions {
