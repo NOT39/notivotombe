@@ -11,7 +11,6 @@ import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { Response } from 'express';
-import { ZipArchive } from 'archiver';
 import { DatabaseService } from '../database/database.service';
 import { SessionPayload } from '../common/types';
 
@@ -426,6 +425,9 @@ export class MediaService {
     res.setHeader('Content-Security-Policy', "default-src 'none'");
     res.setHeader('Cache-Control', 'private, no-store');
 
+    const { ZipArchive } = await (Function(
+      'return import("archiver")',
+    )() as Promise<typeof import('archiver')>);
     const archive = new ZipArchive({ store: true });
     let archiveFinalized = false;
 
