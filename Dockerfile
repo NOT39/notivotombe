@@ -6,9 +6,12 @@ FROM base AS deps
 ENV NODE_ENV=development
 COPY package.json package-lock.json* ./
 COPY apps/web/package.json ./apps/web/
+COPY apps/backend/package.json ./apps/backend/
 RUN npm install --include=dev
 
 FROM base AS builder
+ARG INTERNAL_API_URL=http://backend:3001
+ENV INTERNAL_API_URL=$INTERNAL_API_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm --workspace=apps/web run build
@@ -27,6 +30,7 @@ COPY --chown=node:node --from=builder /app/apps/web/public ./apps/web/public
 COPY --chown=node:node --from=builder /app/node_modules ./node_modules
 COPY --chown=node:node --from=builder /app/package.json ./package.json
 COPY --chown=node:node --from=builder /app/apps/web/package.json ./apps/web/package.json
+COPY --chown=node:node --from=builder /app/apps/backend/package.json ./apps/backend/package.json
 COPY --chown=node:node --from=builder /app/scripts ./scripts
 COPY --chown=node:node --from=builder /app/migrations ./migrations
 

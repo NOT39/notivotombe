@@ -28,7 +28,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-notivotombe}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-notivotombe}}
       AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
       MEDIA_DIR: ${MEDIA_DIR:-/data/media}
       PORT: "3001"
@@ -74,7 +74,7 @@ services:
       backend:
         condition: service_healthy
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgres://notivotombe:${POSTGRES_PASSWORD}@db:5432/notivotombe}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-notivotombe}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-notivotombe}}
       INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:3001}
       BACKEND_URL: ${BACKEND_URL:-http://backend:3001}
       AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}

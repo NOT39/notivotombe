@@ -80,18 +80,21 @@ export class AuthService {
   async createRoom(params: {
     username?: string;
     adminUsername?: string;
+    hostUsername?: string;
+    name?: string;
     title?: string;
     password?: string;
     adminPassword?: string;
+    hostPassword?: string;
   }): Promise<{ room: any; user: any; token: string }> {
-    const name = params.username || params.adminUsername;
+    const name = params.username || params.adminUsername || params.hostUsername;
     const trimmedUsername = (name || '').trim().slice(0, 50);
     if (!trimmedUsername) {
       throw new BadRequestException('O nome do Mestre da Câmara é obrigatório.');
     }
 
-    const roomTitle = (params.title || 'Câmara Ritualística').trim().slice(0, 100);
-    const pass = params.password || params.adminPassword;
+    const roomTitle = (params.title || params.name || 'Câmara Ritualística').trim().slice(0, 100);
+    const pass = params.password || params.adminPassword || params.hostPassword;
     const plainPassword = (pass || '').trim();
     if (plainPassword.length < 4) {
       throw new BadRequestException(

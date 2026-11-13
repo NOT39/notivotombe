@@ -87,6 +87,40 @@ async function runAuthNestJSTests() {
     assert.strictEqual(createData.user.role, 'admin', 'Criador deve receber role admin');
     assert.ok(createData.token, 'Token JWT deve ser emitido');
 
+    // 2.1 Teste de Criação de Câmara direto no endpoint da UI (POST /api/rooms)
+    console.log('[Test BE-14] 2.1. Validando criação de câmara via payload da UI (POST /api/rooms)...');
+    const createUiRes = await fetch(`${baseUrl}/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Câmara da Penumbra Ritual',
+        hostUsername: 'MestreDaPenumbra',
+        hostPassword: 'senha_mestre_ui',
+      }),
+    });
+    assert.strictEqual(createUiRes.status, 201, 'POST /api/rooms deve responder 201 Created');
+    const createUiData = await createUiRes.json();
+    assert.ok(createUiData.success);
+    assert.ok(createUiData.room?.code);
+    assert.ok(createUiRes.headers.get('set-cookie')?.includes('notivotombe_session'), 'Deve definir cookie notivotombe_session');
+
+    // 2.2 Teste de Entrada na Câmara direto no endpoint da UI (POST /api/rooms/join)
+    console.log('[Test BE-14] 2.2. Validando entrada na câmara via payload da UI (POST /api/rooms/join)...');
+    const joinUiRes = await fetch(`${baseUrl}/rooms/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        roomCode: createUiData.room.code,
+        username: 'IniciadoUi',
+        password: '',
+      }),
+    });
+    assert.strictEqual(joinUiRes.status, 200, 'POST /api/rooms/join deve responder 200 OK');
+    const joinUiData = await joinUiRes.json();
+    assert.ok(joinUiData.success);
+    assert.strictEqual(joinUiData.user.role, 'player');
+    assert.ok(joinUiRes.headers.get('set-cookie')?.includes('notivotombe_session'), 'Deve definir cookie notivotombe_session');
+
     const adminToken = createData.token;
     const roomCode = createData.room.code;
     const roomId = createData.room.id;
