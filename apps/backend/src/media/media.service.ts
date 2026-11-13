@@ -13,9 +13,12 @@ import { randomUUID } from 'node:crypto';
 import { Response } from 'express';
 import { DatabaseService } from '../database/database.service';
 import { SessionPayload } from '../common/types';
-
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB (D-05)
-export const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB (D-05)
+import {
+  globalLimitViolation,
+  photoLimitViolation,
+  resolveMediaLimits,
+  videoLimitViolation,
+} from './media-limits';
 
 export const ALLOWED_IMAGE_MIMES = [
   'image/jpeg',
@@ -119,10 +122,10 @@ export class MediaService {
       throw new BadRequestException('Arquivo vazio não permitido.');
     }
 
-    if (buffer.length > MAX_VIDEO_BYTES) {
-      throw new PayloadTooLargeException(
-        'O arquivo excede o limite máximo global de 50 MB.',
-      );
+    const limits = resolveMediaLimits(process.env);
+    const globalViolation = globalLimitViolation(buffer.length, limits);
+    if (globalViolation) {
+      throw new PayloadTooLargeException(globalViolation);
     }
 
     const room = await this.getValidRoom(roomCode);
@@ -148,16 +151,18 @@ export class MediaService {
       );
     }
 
-    if (isImage && buffer.length > MAX_PHOTO_BYTES) {
-      throw new PayloadTooLargeException(
-        'Fotos não podem exceder o teto de 5 MB (D-05).',
-      );
+    if (isImage) {
+      const photoViolation = photoLimitViolation(buffer.length, limits);
+      if (photoViolation) {
+        throw new PayloadTooLargeException(photoViolation);
+      }
     }
 
-    if (isVideo && buffer.length > MAX_VIDEO_BYTES) {
-      throw new PayloadTooLargeException(
-        'Vídeos não podem exceder o teto de 50 MB (D-05).',
-      );
+    if (isVideo) {
+      const videoViolation = videoLimitViolation(buffer.length, limits);
+      if (videoViolation) {
+        throw new PayloadTooLargeException(videoViolation);
+      }
     }
 
     const filename = `${randomUUID()}.${detected.ext}`;

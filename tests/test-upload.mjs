@@ -2,7 +2,7 @@
  * Teste unitário e de integração para a Tarefa BE-07:
  * - Validação estrita de magic bytes (file-type)
  * - Rejeição de extensões forjadas (ex: .exe renomeado para .png)
- * - Verificação de limites de tamanho (5MB para fotos, 50MB para vídeos - D-05)
+ * - Verificação de limites de tamanho (padrão 10MB para fotos, 100MB para vídeos)
  * - Nomenclatura imprevisível baseada em UUID e isolamento por câmara
  * - Cabeçalhos defensivos de streaming e suporte a Range Requests (HTTP 206)
  * - Isolamento multitenant (usuário de câmara distinta não acessa mídia)
@@ -93,16 +93,16 @@ async function runUploadTests() {
     const detectedFakeText = await fileTypeFromBuffer(FAKE_PNG_TEXT_BUFFER);
     assert.strictEqual(detectedFakeText, undefined, 'Texto plano disfarçado não deve ser aceito');
 
-    // 4. Teste de Limites de Tamanho (D-05: 5MB fotos, 50MB vídeos)
-    console.log('[Test BE-07] 3. Validando limites de tamanho de mídia (D-05)...');
-    const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
-    const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+    // 4. Teste de Limites de Tamanho (padrão: 10MB fotos, 100MB vídeos)
+    console.log('[Test BE-07] 3. Validando limites de tamanho de mídia...');
+    const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+    const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
-    const oversizedPhotoBytes = 5.2 * 1024 * 1024;
-    const oversizedVideoBytes = 52 * 1024 * 1024;
+    const oversizedPhotoBytes = 10.2 * 1024 * 1024;
+    const oversizedVideoBytes = 101 * 1024 * 1024;
 
-    assert.ok(oversizedPhotoBytes > MAX_PHOTO_BYTES, 'Foto > 5MB deve ultrapassar o teto');
-    assert.ok(oversizedVideoBytes > MAX_VIDEO_BYTES, 'Vídeo > 50MB deve ultrapassar o teto');
+    assert.ok(oversizedPhotoBytes > MAX_PHOTO_BYTES, 'Foto > 10MB deve ultrapassar o teto');
+    assert.ok(oversizedVideoBytes > MAX_VIDEO_BYTES, 'Vídeo > 100MB deve ultrapassar o teto');
 
     // 5. Teste de Armazenamento Sob Nome Imprevisível (UUID)
     console.log('[Test BE-07] 4. Validando gravação isolada sob UUID e prevenção de traversal...');

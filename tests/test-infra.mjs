@@ -279,6 +279,30 @@ async function runInfraTests() {
     composeContent.includes('PURGE_INTERVAL_MINUTES'),
     'docker-compose.yml deve repassar PURGE_INTERVAL_MINUTES ao backend',
   );
+  assert.ok(
+    envExample.includes('MAX_PHOTO_MB='),
+    '.env.example deve documentar MAX_PHOTO_MB',
+  );
+  assert.ok(
+    envExample.includes('MAX_VIDEO_MB='),
+    '.env.example deve documentar MAX_VIDEO_MB',
+  );
+  assert.ok(
+    coolifyMd.includes('MAX_PHOTO_MB'),
+    'COOLIFY.md deve documentar MAX_PHOTO_MB',
+  );
+  assert.ok(
+    coolifyMd.includes('MAX_VIDEO_MB'),
+    'COOLIFY.md deve documentar MAX_VIDEO_MB',
+  );
+  assert.ok(
+    composeContent.includes('MAX_PHOTO_MB'),
+    'docker-compose.yml deve repassar MAX_PHOTO_MB ao backend',
+  );
+  assert.ok(
+    composeContent.includes('MAX_VIDEO_MB'),
+    'docker-compose.yml deve repassar MAX_VIDEO_MB ao backend',
+  );
 
   // 9.1 Auditoria de .dockerignore
   console.log('[Test DEVOPS] 9.1. Validando arquivos .dockerignore...');
