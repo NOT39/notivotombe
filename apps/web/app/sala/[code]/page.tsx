@@ -76,7 +76,13 @@ export default function SalaLivePage() {
   // Busca dados da sessão autenticada (se existir)
   const fetchAuthMe = useCallback(() => {
     fetch('/api/auth/me')
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (res.status === 401 && roomCode) {
+          router.push(`/entrar/${roomCode}`);
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((data) => {
         if (data?.user) {
           setCurrentUser({
@@ -87,7 +93,7 @@ export default function SalaLivePage() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [roomCode, router]);
 
   useEffect(() => {
     fetchAuthMe();
