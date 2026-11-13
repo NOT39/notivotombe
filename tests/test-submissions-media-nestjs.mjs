@@ -2,7 +2,7 @@
  * Teste automatizado de integração para a Tarefa BE-16:
  * - MediaModule:
  *   - Upload multipart seguro com validação de magic bytes (file-type)
- *   - Rejeição de tipos forjados (415) e estouro de limites (413 - 5MB fotos, 50MB vídeos)
+ *   - Rejeição de tipos forjados (415) e estouro de limites (413 - padrão 10MB fotos, 100MB vídeos)
  *   - Streaming defensivo (GET /api/media/:roomId/:filename) com Range Requests (HTTP 206)
  *   - Cabeçalhos de segurança (CSP, nosniff, cache private) e isolamento multitenant
  * - SubmissionsModule:
@@ -58,14 +58,18 @@ async function runSubmissionsMediaNestJSTests() {
 
   // 1. Iniciar processo do backend NestJS
   console.log('[Test BE-16] 1. Subindo instância do backend NestJS na porta 33336...');
+  const childEnv = {
+    ...process.env,
+    PORT: String(testPort),
+    DATABASE_URL: testDatabaseUrl,
+    NODE_ENV: 'test',
+    AUTH_SECRET: 'chave-super-secreta-para-testes-notivotombe-32chars',
+  };
+  delete childEnv.MAX_PHOTO_MB;
+  delete childEnv.MAX_VIDEO_MB;
+
   const backendProcess = spawn('node', ['apps/backend/dist/main.js'], {
-    env: {
-      ...process.env,
-      PORT: String(testPort),
-      DATABASE_URL: testDatabaseUrl,
-      NODE_ENV: 'test',
-      AUTH_SECRET: 'chave-super-secreta-para-testes-notivotombe-32chars',
-    },
+    env: childEnv,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
@@ -228,6 +232,14 @@ async function runSubmissionsMediaNestJSTests() {
     // ========================================================
     console.log('[Test BE-16] 4. Testando validação e upload multipart de mídia...');
 
+    const limitsRes = await fetch(`${baseUrl}/media/limits`);
+    assert.strictEqual(limitsRes.status, 200);
+    const limits = await limitsRes.json();
+    assert.strictEqual(limits.photoMb, 10);
+    assert.strictEqual(limits.videoMb, 100);
+    assert.strictEqual(limits.photoBytes, 10 * 1024 * 1024);
+    assert.strictEqual(limits.videoBytes, 100 * 1024 * 1024);
+
     // Tentativa não autenticada -> 401
     const unauthUploadRes = await fetch(`${baseUrl}/rooms/${roomCode}/upload`, {
       method: 'POST',
@@ -261,10 +273,10 @@ async function runSubmissionsMediaNestJSTests() {
       'Arquivo com magic bytes forjados deve retornar 415',
     );
 
-    // Tentativa com foto excedendo 5 MB (D-05) -> 413
+    // Tentativa com foto excedendo 10 MB (padrão) -> 413
     const oversizedPhotoBuffer = Buffer.concat([
       VALID_PNG_BUFFER,
-      Buffer.alloc(5.5 * 1024 * 1024),
+      Buffer.alloc(10.5 * 1024 * 1024),
     ]);
     const oversizedPhotoForm = new FormData();
     oversizedPhotoForm.append(
@@ -280,7 +292,7 @@ async function runSubmissionsMediaNestJSTests() {
     assert.strictEqual(
       oversizedUploadRes.status,
       413,
-      'Foto acima de 5 MB deve retornar 413 Payload Too Large',
+      'Foto acima de 10 MB deve retornar 413 Payload Too Large',
     );
 
     // Upload de foto válida PNG -> 201 Created

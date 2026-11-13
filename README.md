@@ -19,7 +19,7 @@
 - **Atmosfera Visual & Sonora Imersiva:** Design visceral com estética de papel rasgado, marcas de sangue, tipografia ritualística (*Cinzel Decorative* e *Syne*), efeitos sonoros ambientes e transições táteis.
 - **Concorrência Atômica com Travas Transacionais:** Desafios individuais contam com travas estritas no PostgreSQL (`SELECT ... FOR UPDATE`), garantindo que apenas um jogador assuma a provação simultaneamente sem risco de *race conditions*.
 - **Tempo Real Nativo via WebSockets:** Atualização instantânea de estado da câmara, fila de julgamento, presença de jogadores e encerramento de provações via Socket.IO integrado ao NestJS.
-- **Validação Rigorosa de Mídias (Magic Bytes):** Upload seguro de fotos (até 5 MB) e vídeos (até 50 MB) com inspeção direta do cabeçalho binário (`file-type`), streaming eficiente com `Accept-Ranges` (HTTP 206) e nomes randomizados via `UUIDv4`.
+- **Validação Rigorosa de Mídias (Magic Bytes):** Upload seguro de fotos (padrão 10 MB, `MAX_PHOTO_MB`) e vídeos (padrão 100 MB, `MAX_VIDEO_MB`). O navegador comprime a mídia antes do envio. O backend inspeciona o cabeçalho binário (`file-type`), faz streaming com `Accept-Ranges` (HTTP 206) e grava nomes randomizados via `UUIDv4`.
 - **Retenção Efêmera & Privacidade:** Expurgo automático de salas, mídias e registros em banco após 24 horas de inatividade através de rotinas agendadas (`@nestjs/schedule`).
 - **Arquitetura Self-Host Otimizada para Coolify:** Topologia simplificada com 3 contêineres (`db`, `backend`, `web`), execução estrita como usuário non-root (`node`) e roteamento reverso nativo pelo **Traefik**.
 

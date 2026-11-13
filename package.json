@@ -13,7 +13,7 @@
     "build:web": "npm --workspace=apps/web run build",
     "build:backend": "npm --workspace=apps/backend run build",
     "test": "npm run test:infra && npm --workspace=apps/web test --if-present && npm --workspace=apps/backend test --if-present",
-    "test:integration": "node tests/test-schema.mjs && node tests/test-purge-interval.mjs && node tests/test-auth.mjs && node tests/test-challenges.mjs && node tests/test-reservations.mjs && node tests/test-upload.mjs && node tests/test-judging.mjs && node tests/test-backend.mjs && node tests/test-auth-nestjs.mjs && node tests/test-challenges-nestjs.mjs && node tests/test-submissions-media-nestjs.mjs && node tests/test-media-download-nestjs.mjs && node tests/test-gateway-purge-nestjs.mjs",
+    "test:integration": "node tests/test-schema.mjs && node tests/test-purge-interval.mjs && node tests/test-media-limits.mjs && node tests/test-compress-media.mjs && node tests/test-auth.mjs && node tests/test-challenges.mjs && node tests/test-reservations.mjs && node tests/test-upload.mjs && node tests/test-judging.mjs && node tests/test-backend.mjs && node tests/test-auth-nestjs.mjs && node tests/test-challenges-nestjs.mjs && node tests/test-submissions-media-nestjs.mjs && node tests/test-media-download-nestjs.mjs && node tests/test-gateway-purge-nestjs.mjs",
     "test:all": "npm run test:infra && npm run test:integration",
     "db:migrate": "node scripts/migrate.mjs",
     "test:schema": "node tests/test-schema.mjs",
@@ -29,7 +29,9 @@
     "test:submissions-media-nestjs": "node tests/test-submissions-media-nestjs.mjs",
     "test:media-download-nestjs": "node tests/test-media-download-nestjs.mjs",
     "test:gateway-purge-nestjs": "node tests/test-gateway-purge-nestjs.mjs",
-    "test:purge-interval": "node tests/test-purge-interval.mjs"
+    "test:purge-interval": "node tests/test-purge-interval.mjs",
+    "test:media-limits": "node tests/test-media-limits.mjs",
+    "test:compress-media": "node tests/test-compress-media.mjs"
   },
   "dependencies": {
     "file-type": "^22.3.0",
