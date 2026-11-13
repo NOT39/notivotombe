@@ -160,6 +160,10 @@ async function runInfraTests() {
     'Dockerfile raiz (web) deve configurar USER node no estágio final de execução',
   );
   assert.ok(
+    /ENV\s+NODE_ENV=production[\s\S]*?RUN\s+npm\s+--workspace=apps\/web\s+run\s+build/.test(rootDocker),
+    'Dockerfile raiz (builder) deve fixar ENV NODE_ENV=production antes do build do Next.js',
+  );
+  assert.ok(
     /chown.*node:node/.test(rootDocker),
     'Dockerfile raiz (web) deve ajustar permissões de diretórios para o usuário node',
   );
@@ -198,6 +202,18 @@ async function runInfraTests() {
   assert.ok(coolifyMd.includes('docker-compose.yml'), 'COOLIFY.md deve referenciar o docker-compose.yml');
   assert.ok(coolifyMd.includes('AUTH_SECRET'), 'COOLIFY.md deve listar as variáveis requeridas');
   assert.ok(coolifyMd.includes('Traefik'), 'COOLIFY.md deve explicar o roteamento via Traefik');
+  assert.ok(coolifyMd.includes('Runtime only'), 'COOLIFY.md deve orientar configurar NODE_ENV como Runtime only');
+  assert.ok(coolifyMd.includes('NODE_ENV'), 'COOLIFY.md deve documentar o comportamento de NODE_ENV no build');
+
+  // 9.1 Auditoria de .dockerignore
+  console.log('[Test DEVOPS] 9.1. Validando arquivos .dockerignore...');
+  const rootDockerignorePath = join(rootDir, '.dockerignore');
+  const backendDockerignorePath = join(rootDir, 'apps', 'backend', '.dockerignore');
+  assert.ok(existsSync(rootDockerignorePath), '.dockerignore raiz deve existir');
+  assert.ok(existsSync(backendDockerignorePath), 'apps/backend/.dockerignore deve existir');
+  const rootDockerignore = readFileSync(rootDockerignorePath, 'utf8');
+  assert.ok(rootDockerignore.includes('node_modules'), '.dockerignore raiz deve ignorar node_modules');
+  assert.ok(rootDockerignore.includes('.next'), '.dockerignore raiz deve ignorar .next');
 
   // 10. Auditoria de Segregação de Testes (REORG-02)
   console.log('[Test REORG-02] 10. Validando segregação entre scripts/ e tests/...');

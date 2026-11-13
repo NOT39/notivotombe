@@ -103,3 +103,21 @@ Para confirmar a saúde da implantação:
 
 3. **Conexão Realtime:**
    Ao entrar em uma sala de jogo, o badge de presença exibirá status **"Conectado"** (verde), indicando que o handshake WebSocket em `/socket.io/` foi estabelecido com sucesso através do Traefik.
+
+---
+
+## 4. Boas Práticas de Build e Troubleshooting no Coolify
+
+### Configuração de `NODE_ENV` ("Runtime only")
+- No painel de **Environment Variables** do Coolify, mantenha `NODE_ENV=production` marcado exclusivamente como **"Runtime only"** (desmarque **"Available at Buildtime"**).
+- Quando marcado como build-time, o Coolify injeta `ARG NODE_ENV=...` após cada instrução `FROM` dos Dockerfiles. Caso `NODE_ENV=development` vaze para o `next build`, a geração de páginas estáticas falha.
+- Como camada adicional de resiliência, o `Dockerfile` raiz força `ENV NODE_ENV=production` na stage `builder` imediatamente antes do `npm --workspace=apps/web run build`, e o `apps/backend/Dockerfile` define `NODE_ENV` explicitamente em cada etapa de instalação, compilação e prune.
+
+### Erro 404 em `/_next/static/*` ou `NS_ERROR_CORRUPTED_CONTENT`
+Esse sintoma ocorre quando o HTML de um build referencia hashes de CSS/JS de outro build (cache de proxy/CDN, múltiplos containers ativos ou cache de camada Docker desatualizado). Ao identificar 404 em `/_next/static`:
+1. Execute um **Redeploy** no Coolify marcando a opção **"Force rebuild without cache"**.
+2. Confirme que existe apenas **1 container `web`** ativo servindo a aplicação (evitando mistura de hashes entre instâncias em rolling deploy).
+3. Limpe o cache do **CDN ou proxy reverso** (caso utilize camada de cache externa à frente do Traefik).
+4. Os arquivos `.dockerignore` na raiz e em `apps/backend` garantem que diretórios locais (`node_modules`, `.next`, `dist`) não contaminem o contexto de build.
+
+> **Nota sobre `next.config.mjs` (`output: 'standalone'`):** O serviço `web` inicia via `npm --workspace=apps/web run start` (`next start`), copiando integralmente `apps/web/.next` (incluindo `.next/static`). O Next.js emite um aviso não-fatal no startup sobre `output: 'standalone'` com `next start`, mas serve os assets estáticos e rotas normalmente.

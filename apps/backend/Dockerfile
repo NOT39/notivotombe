@@ -17,16 +17,16 @@ RUN apk add --no-cache python3 make g++
 COPY package*.json tsconfig.json ./
 
 # Instala dependências (incluindo devDependencies necessárias para compilação)
-RUN npm install --include=dev
+RUN NODE_ENV=development npm install --include=dev
 
 # Copia código fonte
 COPY src ./src
 
 # Compila o TypeScript para a pasta dist
-RUN npm run build
+RUN NODE_ENV=development npm run build
 
 # Remove pacotes de desenvolvimento
-RUN npm prune --production
+RUN NODE_ENV=production npm prune --production
 
 # 2. Estágio de Produção (Runner com usuário não-privilegiado)
 FROM node:20-alpine AS runner
