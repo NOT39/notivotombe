@@ -4,7 +4,7 @@
  */
 export function buildDownloadUrl(mediaPath: string): string {
   if (!mediaPath.startsWith('/api/media/')) {
-    return mediaPath;
+    return '#';
   }
 
   const separator = mediaPath.includes('?') ? '&' : '?';

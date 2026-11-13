@@ -658,7 +658,7 @@ export default function SalaLivePage() {
 
       {/* Modal de Confirmação e Backup ZIP antes de Encerrar a Câmara */}
       <CloseRoomConfirmModal
-        isOpen={isCloseConfirmOpen}
+        isOpen={isCloseConfirmOpen && !isRoomClosed}
         roomCode={roomCode}
         onClose={() => setIsCloseConfirmOpen(false)}
         onRoomPurged={() => {

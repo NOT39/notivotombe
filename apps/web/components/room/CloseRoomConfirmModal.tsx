@@ -57,14 +57,18 @@ export const CloseRoomConfirmModal: React.FC<CloseRoomConfirmModalProps> = ({
     setIsLoadingSummary(true);
     setSummaryError(null);
 
-    fetch(`/api/rooms/${roomCode}/media/summary`, {
+    const encodedRoomCode = encodeURIComponent(roomCode);
+
+    fetch(`/api/rooms/${encodedRoomCode}/media/summary`, {
       signal: controller.signal,
     })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           throw new Error(
-            data.error || 'Não foi possível verificar as mídias da câmara.',
+            data.message ||
+              data.error ||
+              'Não foi possível verificar as mídias da câmara.',
           );
         }
         setSummary({
@@ -100,13 +104,18 @@ export const CloseRoomConfirmModal: React.FC<CloseRoomConfirmModalProps> = ({
     setPurgeError(null);
 
     try {
-      const res = await fetch(`/api/rooms/${roomCode}`, {
+      const encodedRoomCode = encodeURIComponent(roomCode);
+      const res = await fetch(`/api/rooms/${encodedRoomCode}`, {
         method: 'DELETE',
       });
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setPurgeError(data.error || 'Falha ao encerrar e expurgar a câmara.');
+        setPurgeError(
+          data.message ||
+            data.error ||
+            'Falha ao encerrar e expurgar a câmara.',
+        );
         setIsPurging(false);
         return;
       }
@@ -207,7 +216,7 @@ export const CloseRoomConfirmModal: React.FC<CloseRoomConfirmModalProps> = ({
                 </div>
 
                 <a
-                  href={`/api/rooms/${roomCode}/media/download-all`}
+                  href={`/api/rooms/${encodeURIComponent(roomCode)}/media/download-all`}
                   download={`notivotombe-${roomCode}-midias.zip`}
                   onClick={() => setDownloadStarted(true)}
                   className="w-full min-h-[44px] py-2.5 px-4 visceral-btn text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition"
