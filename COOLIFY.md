@@ -76,6 +76,10 @@ BACKEND_URL=http://backend:3001
 # Intervalo do expurgo agendado de câmaras e mídias expiradas, em minutos inteiros (1–1440; padrão: 15)
 # Em VPS pequena, aumente para 30 ou 60 para reduzir o consumo de recursos
 PURGE_INTERVAL_MINUTES=15
+
+# Tetos de upload de foto e vídeo na comprovação, em MB inteiros (1–1024; padrões: 10 e 100)
+MAX_PHOTO_MB=10
+MAX_VIDEO_MB=100
 ```
 
 > **Variável descontinuada:** `PURGE_CRON_INTERVAL` (expressão cron do expurgo) foi substituída por `PURGE_INTERVAL_MINUTES` e é **ignorada** pelo backend. Se ela ainda estiver definida no painel, remova-a e use `PURGE_INTERVAL_MINUTES` com um número inteiro de minutos (1–1440, padrão 15).

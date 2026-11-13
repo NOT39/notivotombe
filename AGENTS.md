@@ -39,9 +39,10 @@ Repositório Oficial: `/home/pye/Projetos/notivotombe`
 ### 3.2 Gestão de Mídias e Armazenamento Efêmero
 - **Volume Local:** Arquivos de mídia ficam em volume Docker local dedicado (`media:/data/media`), particionados por sala: `/data/media/rooms/<room_id>/<uuid>.<ext>`.
 - **Nomenclatura Defensiva:** O nome original do arquivo é descartado; salva-se apenas com `UUIDv4`, prevenindo directory traversal e colisão.
-- **Limites Rígidos de Upload:**
-  - Fotos: máximo de **5 MB**.
-  - Vídeos: máximo de **50 MB** (streaming com suporte a `Accept-Ranges` e código HTTP 206).
+- **Limites de Upload (variáveis de ambiente):**
+  - Fotos: `MAX_PHOTO_MB`, padrão **10 MB**.
+  - Vídeos: `MAX_VIDEO_MB`, padrão **100 MB** (streaming com suporte a `Accept-Ranges` e código HTTP 206).
+  - O navegador comprime a foto para JPEG e transcodifica todo vídeo para MP4 antes do envio. O backend aplica o teto sobre o arquivo já comprimido.
 - **Validação de Magic Bytes:** Obrigatório validar os bytes mágicos do cabeçalho binário via biblioteca `file-type`. Extensões e MIME types enviados pelo cliente são considerados não-confiáveis.
 - **Expurgo Automático de 24h:** O `PurgeScheduler` roda a cada hora expurgando fisicamente as pastas de mídia e registros de salas inativas após 24h.
 

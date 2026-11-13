@@ -12,26 +12,32 @@ import {
   Res,
 } from '@nestjs/common';
 import { Response } from 'express';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { MediaService } from './media.service';
+import { MediaUploadInterceptor } from './media-upload.interceptor';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { SessionPayload } from '../common/types';
+import { resolveMediaLimits } from './media-limits';
 
 @Controller()
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
+  @Get('media/limits')
+  getMediaLimits() {
+    const limits = resolveMediaLimits(process.env);
+    return {
+      photoMb: limits.photoMb,
+      videoMb: limits.videoMb,
+      photoBytes: limits.photoBytes,
+      videoBytes: limits.videoBytes,
+    };
+  }
+
   @Post('rooms/:code/upload')
   @UseGuards(RolesGuard)
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: {
-        fileSize: 50 * 1024 * 1024,
-      },
-    }),
-  )
+  @UseInterceptors(MediaUploadInterceptor)
   async uploadMedia(
     @Param('code') code: string,
     @UploadedFile() file: Express.Multer.File,

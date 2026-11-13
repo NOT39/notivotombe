@@ -2,6 +2,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { ChallengeWithDetails, ProofType } from '@/types/database';
+import { compressPhoto, type CompressResult } from '@/lib/compress-photo';
+import { compressVideo } from '@/lib/compress-video';
 import {
   X,
   Upload,
@@ -27,8 +29,19 @@ interface ProofSubmissionModalProps {
   onSubmissionSuccess?: (submission: any) => void;
 }
 
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
-const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB
+type MediaLimitPayload = {
+  photoMb: number;
+  videoMb: number;
+  photoBytes: number;
+  videoBytes: number;
+};
+
+const DEFAULT_LIMITS: MediaLimitPayload = {
+  photoMb: 10,
+  videoMb: 100,
+  photoBytes: 10 * 1024 * 1024,
+  videoBytes: 100 * 1024 * 1024,
+};
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm'];
@@ -46,6 +59,10 @@ export function ProofSubmissionModal({
   const [description, setDescription] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCompressing, setIsCompressing] = useState(false);
+  const [compressPhase, setCompressPhase] = useState<string | null>(null);
+  const [limits, setLimits] = useState(DEFAULT_LIMITS);
+  const [limitsReady, setLimitsReady] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadPhase, setUploadPhase] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -53,19 +70,44 @@ export function ProofSubmissionModal({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Limpa estados ao abrir/fechar o modal
+  // Limpa estados ao abrir/fechar o modal e busca os tetos vigentes
   useEffect(() => {
-    if (isOpen) {
-      setProofType('media');
-      setSelectedFile(null);
-      setPreviewUrl(null);
-      setDescription('');
-      setIsSubmitting(false);
-      setUploadProgress(null);
-      setUploadPhase(null);
-      setErrorMessage(null);
-      setSuccessMessage(null);
-    }
+    if (!isOpen) return;
+
+    setProofType('media');
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setDescription('');
+    setIsSubmitting(false);
+    setIsCompressing(false);
+    setCompressPhase(null);
+    setUploadProgress(null);
+    setUploadPhase(null);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setLimits(DEFAULT_LIMITS);
+    setLimitsReady(false);
+
+    let cancelled = false;
+    fetch('/api/media/limits')
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('limits'))))
+      .then((data: MediaLimitPayload) => {
+        if (cancelled) return;
+        setLimits({
+          photoMb: data.photoMb,
+          videoMb: data.videoMb,
+          photoBytes: data.photoBytes,
+          videoBytes: data.videoBytes,
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLimitsReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, challenge?.id]);
 
   // Limpa Object URL ao desmontar ou trocar de arquivo
@@ -81,8 +123,21 @@ export function ProofSubmissionModal({
 
   const isIndividual = challenge.type === 'individual';
 
-  // Validação do arquivo selecionado no cliente
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const rejectCompression = (isImage: boolean, result: CompressResult) => {
+    if (result.ok) return;
+    if (result.reason === 'too-large') {
+      const limit = isImage ? limits.photoMb : limits.videoMb;
+      const subject = isImage ? 'A foto' : 'O vídeo';
+      setErrorMessage(
+        `${subject} excede o limite de ${limit} MB mesmo após a compressão.`,
+      );
+      return;
+    }
+    setErrorMessage(result.error);
+  };
+
+  // Comprime no navegador e só então aceita o arquivo para envio
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setErrorMessage(null);
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -99,28 +154,32 @@ export function ProofSubmissionModal({
       return;
     }
 
-    if (isImage && file.size > MAX_PHOTO_BYTES) {
-      setErrorMessage(
-        `A foto excede o limite de 5 MB (tamanho atual: ${(file.size / (1024 * 1024)).toFixed(1)} MB).`,
-      );
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
+    setIsCompressing(true);
+    setCompressPhase(isImage ? 'Comprimindo foto...' : 'Comprimindo vídeo...');
 
-    if (isVideo && file.size > MAX_VIDEO_BYTES) {
-      setErrorMessage(
-        `O vídeo excede o limite de 50 MB (tamanho atual: ${(file.size / (1024 * 1024)).toFixed(1)} MB).`,
-      );
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
+    try {
+      const result = isImage
+        ? await compressPhoto(file, limits.photoBytes)
+        : await compressVideo(file, limits.videoBytes, (percent) => {
+            setCompressPhase(`Comprimindo vídeo (${percent}%)...`);
+          });
 
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-    }
+      if (!result.ok) {
+        rejectCompression(isImage, result);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
 
-    setSelectedFile(file);
-    setPreviewUrl(URL.createObjectURL(file));
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+
+      setSelectedFile(result.file);
+      setPreviewUrl(URL.createObjectURL(result.file));
+    } finally {
+      setIsCompressing(false);
+      setCompressPhase(null);
+    }
   };
 
   const handleRemoveFile = () => {
@@ -385,7 +444,7 @@ export function ProofSubmissionModal({
           {proofType === 'media' && (
             <div className="space-y-3">
               <label className="block text-xs font-semibold text-bone-aged">
-                Arquivo de Mídia (Foto até 5MB ou Vídeo até 50MB)
+                Arquivo de Mídia (Foto até {limits.photoMb}MB ou Vídeo até {limits.videoMb}MB)
               </label>
 
               <input
@@ -393,12 +452,19 @@ export function ProofSubmissionModal({
                 type="file"
                 accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
                 onChange={handleFileChange}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isCompressing || !limitsReady}
                 className="hidden"
                 id="proof-media-upload"
               />
 
-              {!selectedFile ? (
+              {isCompressing ? (
+                <div className="p-6 rounded-2xl border-2 border-dashed border-intention-crimson/70 bg-void/60 flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="w-5 h-5 animate-spin text-intention-arterial" />
+                  <span className="text-xs font-bold text-bone-aged">
+                    {compressPhase || 'Comprimindo mídia...'}
+                  </span>
+                </div>
+              ) : !selectedFile ? (
                 <label
                   htmlFor="proof-media-upload"
                   className="p-6 rounded-2xl border-2 border-dashed border-intention-deep/70 hover:border-intention-crimson bg-void/60 cursor-pointer flex flex-col items-center justify-center gap-2 transition group"
@@ -411,7 +477,7 @@ export function ProofSubmissionModal({
                       Toque para selecionar ou capturar mídia
                     </span>
                     <span className="text-[11px] text-bone-muted/70 block font-mono">
-                      Foto (JPEG, PNG, WebP até 5MB) ou Vídeo (MP4, WebM até 50MB)
+                      Foto (JPEG, PNG, WebP até {limits.photoMb}MB) ou Vídeo (MP4, WebM até {limits.videoMb}MB)
                     </span>
                   </div>
                 </label>
@@ -546,6 +612,7 @@ export function ProofSubmissionModal({
               type="submit"
               disabled={
                 isSubmitting ||
+                isCompressing ||
                 (proofType === 'media' && !selectedFile)
               }
               className="visceral-btn min-h-[44px] text-xs py-2.5 px-5 flex items-center justify-center gap-2 font-bold uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed"
