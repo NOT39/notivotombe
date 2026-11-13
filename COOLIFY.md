@@ -80,12 +80,14 @@ PURGE_INTERVAL_MINUTES=15
 
 > **Variável descontinuada:** `PURGE_CRON_INTERVAL` (expressão cron do expurgo) foi substituída por `PURGE_INTERVAL_MINUTES` e é **ignorada** pelo backend. Se ela ainda estiver definida no painel, remova-a e use `PURGE_INTERVAL_MINUTES` com um número inteiro de minutos (1–1440, padrão 15).
 
-### Passo 4: Configuração de Domínio e SSL no Coolify
-1. Nas configurações do serviço `web`, adicione o seu FQDN (ex.: `https://tombe.seu-dominio.com`).
-2. O Coolify integrará automaticamente as labels Traefik para emissão e renovação automática de certificados SSL gratuitos via Let's Encrypt.
-3. Como as labels de Traefik já estão declaradas no `docker-compose.yml`:
+### Passo 4: Configuração de Domínio, Rede Predefinida e SSL no Coolify
+1. Nas configurações da aplicação Docker Compose no Coolify, mantenha **"Connect To Predefined Network"** habilitado (necessário para anexar `web` e `backend` à rede `coolify` referenciada por `traefik.docker.network`).
+2. Defina `DOMAIN=seu-dominio.com` nas **Environment Variables** e deixe o campo **Domains** da UI do serviço `web` vazio para não gerar routers concorrentes (`http-0-*` / `https-0-*`) sobre as labels do `docker-compose.yml` (o `SERVICE_FQDN_WEB` segue suportado como fallback caso utilize o campo da UI).
+3. O Coolify integrará automaticamente as labels Traefik para emissão e renovação automática de certificados SSL gratuitos via Let's Encrypt.
+4. Como as labels de Traefik já estão declaradas no `docker-compose.yml`:
    - Todas as requisições para `https://tombe.seu-dominio.com/api/*` e `https://tombe.seu-dominio.com/socket.io/*` serão encaminhadas de forma transparente para o `backend`.
    - O restante da aplicação será entregue pelo `web` (Next.js).
+5. Caso haja mais de um ambiente na mesma VPS (ex.: `prod` e `dev`), ajuste `PORT_WEB` e `PORT_BACKEND` em cada ambiente para evitar colisão de portas no host.
 
 ### Passo 5: Deploy
 1. Clique em **Deploy**.
@@ -118,6 +120,13 @@ Para confirmar a saúde da implantação:
 - No painel de **Environment Variables** do Coolify, mantenha `NODE_ENV=production` marcado exclusivamente como **"Runtime only"** (desmarque **"Available at Buildtime"**).
 - Quando marcado como build-time, o Coolify injeta `ARG NODE_ENV=...` após cada instrução `FROM` dos Dockerfiles. Caso `NODE_ENV=development` vaze para o `next build`, a geração de páginas estáticas falha.
 - Como camada adicional de resiliência, o `Dockerfile` raiz força `ENV NODE_ENV=production` na stage `builder` imediatamente antes do `npm --workspace=apps/web run build`, e o `apps/backend/Dockerfile` define `NODE_ENV` explicitamente em cada etapa de instalação, compilação e prune.
+
+### Erro `504 Gateway Timeout` no Primeiro Deploy
+Quando o container `web` já está `Ready` na porta `3000`, mas o Traefik retorna `504 Gateway Timeout`:
+1. Confirme que **"Connect To Predefined Network"** está habilitado na aplicação Compose (anexa `web` e `backend` à rede `coolify` usada por `traefik.docker.network=${COOLIFY_NETWORK:-coolify}`).
+2. Defina `DOMAIN=seu-dominio.com` nas **Environment Variables** e deixe o campo **Domains** da UI do serviço `web` vazio para evitar routers concorrentes (`http-0-*` / `https-0-*`).
+3. Caso exista resquício de deploy anterior no proxy, execute **Reload / Restart Proxy** no painel do Coolify antes do deploy.
+4. Mantenha `NODE_ENV=production` como **Runtime only** e verifique `PORT_WEB`/`PORT_BACKEND` caso existam múltiplos ambientes na mesma VPS.
 
 ### Erro 404 em `/_next/static/*` ou `NS_ERROR_CORRUPTED_CONTENT`
 Esse sintoma ocorre quando o HTML de um build referencia hashes de CSS/JS de outro build (cache de proxy/CDN, múltiplos containers ativos ou cache de camada Docker desatualizado). Ao identificar 404 em `/_next/static`:
