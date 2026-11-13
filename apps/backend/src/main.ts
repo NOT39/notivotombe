@@ -14,6 +14,17 @@ async function bootstrap() {
   // Parser de cookies HttpOnly
   app.use(cookieParser());
 
+  // Compatibilidade com proxies reversos com ou sem remoção de prefixo (/api)
+  app.use((req: any, _res: any, next: any) => {
+    if (
+      !req.url.startsWith('/api') &&
+      !req.url.startsWith('/socket.io')
+    ) {
+      req.url = `/api${req.url.startsWith('/') ? req.url : `/${req.url}`}`;
+    }
+    next();
+  });
+
   // Habilita graceful shutdown hooks
   app.enableShutdownHooks();
 
