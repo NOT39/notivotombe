@@ -300,6 +300,30 @@ async function runInfraTests() {
   assert.ok(!existsSync(join(scriptsDirPath, 'test-infra.mjs')), 'scripts/test-infra.mjs não deve existir em scripts/');
   assert.ok(existsSync(join(testsDirPath, 'test-infra.mjs')), 'tests/test-infra.mjs deve existir em tests/');
 
+  // 11. Pin local do Node via .nvmrc
+  console.log('[Test DEVOPS] 11. Validando .nvmrc alinhado ao Node 20 do CI e dos Dockerfiles...');
+  const nvmrcPath = join(rootDir, '.nvmrc');
+  const ciPath = join(rootDir, '.github', 'workflows', 'ci.yml');
+  assert.ok(existsSync(nvmrcPath), '.nvmrc deve existir na raiz');
+  const nvmrc = readFileSync(nvmrcPath, 'utf8').trim();
+  assert.strictEqual(nvmrc, '20', '.nvmrc deve conter apenas a linha 20');
+  const ci = readFileSync(ciPath, 'utf8');
+  assert.match(
+    ci,
+    /node-version:\s*20\b/,
+    'CI deve usar node-version 20, o mesmo major do .nvmrc',
+  );
+  assert.match(
+    rootDocker,
+    /FROM\s+node:20-alpine/,
+    'Dockerfile raiz deve usar node:20-alpine, o mesmo major do .nvmrc',
+  );
+  assert.match(
+    backendDocker,
+    /FROM\s+node:20-alpine/,
+    'Dockerfile do backend deve usar node:20-alpine, o mesmo major do .nvmrc',
+  );
+
   console.log('✅ AUDITORIA DE INFRAESTRUTURA E DOCKER COMPOSE COOLIFY CONCLUÍDA COM 100% DE SUCESSO!');
 }
 
