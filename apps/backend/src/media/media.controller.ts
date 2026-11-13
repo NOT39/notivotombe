@@ -10,60 +10,15 @@ import {
   UploadedFile,
   HttpStatus,
   Res,
-  PayloadTooLargeException,
-  Injectable,
-  NestInterceptor,
-  ExecutionContext,
-  CallHandler,
 } from '@nestjs/common';
 import { Response } from 'express';
-import { Observable, from, switchMap } from 'rxjs';
-import multer from 'multer';
 import { MediaService } from './media.service';
+import { MediaUploadInterceptor } from './media-upload.interceptor';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { SessionPayload } from '../common/types';
-import { globalLimitViolation, resolveMediaLimits } from './media-limits';
-
-@Injectable()
-export class MediaUploadInterceptor implements NestInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const http = context.switchToHttp();
-    const req = http.getRequest();
-    const res = http.getResponse();
-    const limits = resolveMediaLimits(process.env);
-    const upload = multer({
-      storage: multer.memoryStorage(),
-      limits: { fileSize: limits.maxBytes },
-    }).single('file');
-
-    const parsed = new Promise<void>((resolve, reject) => {
-      upload(req, res, (err: unknown) => {
-        if (!err) {
-          resolve();
-          return;
-        }
-        const code =
-          err && typeof err === 'object' && 'code' in err
-            ? (err as { code?: string }).code
-            : undefined;
-        if (code === 'LIMIT_FILE_SIZE') {
-          reject(
-            new PayloadTooLargeException(
-              globalLimitViolation(limits.maxBytes + 1, limits) ??
-                'O arquivo excede o limite máximo.',
-            ),
-          );
-          return;
-        }
-        reject(err);
-      });
-    });
-
-    return from(parsed).pipe(switchMap(() => next.handle()));
-  }
-}
+import { resolveMediaLimits } from './media-limits';
 
 @Controller()
 export class MediaController {

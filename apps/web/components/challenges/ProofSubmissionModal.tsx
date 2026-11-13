@@ -29,7 +29,14 @@ interface ProofSubmissionModalProps {
   onSubmissionSuccess?: (submission: any) => void;
 }
 
-const DEFAULT_LIMITS = {
+type MediaLimitPayload = {
+  photoMb: number;
+  videoMb: number;
+  photoBytes: number;
+  videoBytes: number;
+};
+
+const DEFAULT_LIMITS: MediaLimitPayload = {
   photoMb: 10,
   videoMb: 100,
   photoBytes: 10 * 1024 * 1024,
@@ -84,21 +91,14 @@ export function ProofSubmissionModal({
     let cancelled = false;
     fetch('/api/media/limits')
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error('limits'))))
-      .then((data) => {
+      .then((data: MediaLimitPayload) => {
         if (cancelled) return;
-        if (
-          typeof data.photoMb === 'number' &&
-          typeof data.videoMb === 'number' &&
-          typeof data.photoBytes === 'number' &&
-          typeof data.videoBytes === 'number'
-        ) {
-          setLimits({
-            photoMb: data.photoMb,
-            videoMb: data.videoMb,
-            photoBytes: data.photoBytes,
-            videoBytes: data.videoBytes,
-          });
-        }
+        setLimits({
+          photoMb: data.photoMb,
+          videoMb: data.videoMb,
+          photoBytes: data.photoBytes,
+          videoBytes: data.videoBytes,
+        });
       })
       .catch(() => {})
       .finally(() => {
