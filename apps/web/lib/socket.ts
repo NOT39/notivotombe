@@ -33,14 +33,14 @@ export function getSocketUrl(): string {
       return `http://${window.location.hostname}:3001`;
     }
   }
-  // Utiliza a origem do navegador para conexão via reverse proxy (Caddy /socket.io/)
+  // Utiliza a origem do navegador para conexão via reverse proxy (/socket.io)
   return window.location.origin;
 }
 
 export function createSocketClient(token?: string): Socket {
   const url = getSocketUrl();
   return io(url, {
-    path: '/socket.io/',
+    path: '/socket.io',
     transports: ['websocket', 'polling'],
     withCredentials: true,
     autoConnect: false,
@@ -54,6 +54,7 @@ export function createSocketClient(token?: string): Socket {
 
 export interface UseSocketOptions {
   token?: string;
+  enabled?: boolean;
   onPlayerJoined?: (player: PresenceUser) => void;
   onPlayerLeft?: (player: { userId: string; username?: string }) => void;
   onRoomClosed?: (reason?: string) => void;
@@ -70,8 +71,10 @@ export function useSocket(roomId?: string, options?: UseSocketOptions) {
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
+  const isEnabled = options?.enabled !== false;
+
   useEffect(() => {
-    if (!roomId) return;
+    if (!roomId || !isEnabled) return;
 
     const socket = createSocketClient(options?.token);
     socketRef.current = socket;
@@ -181,7 +184,7 @@ export function useSocket(roomId?: string, options?: UseSocketOptions) {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [roomId, options?.token]);
+  }, [roomId, isEnabled, options?.token]);
 
   const emitStateChange = (payload: any = {}) => {
     if (socketRef.current && socketRef.current.connected) {
