@@ -2,10 +2,10 @@
 
 ## Visão Geral da Arquitetura
 Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões aprovadas D-01 a D-12:
-- **Stack**: Next.js (App Router, Standalone Node runtime) + NestJS v12 (`backend/` com REST API, WebSockets `TombeGateway` e agendador `PurgeScheduler`) + PostgreSQL 16 + Coolify (Traefik reverse proxy nativo).
+- **Stack**: Next.js (App Router, Standalone Node runtime) + NestJS v12 (`backend/` com REST API, stream SSE da sala e agendador `PurgeScheduler`) + PostgreSQL 16 + Coolify (Traefik reverse proxy nativo).
 - **Monorepo / Estrutura**:
   - `web/`: Aplicação Next.js (Frontend React, Tailwind CSS e proxy rewrites para o backend).
-  - `backend/`: Serviço modular NestJS v12 (REST endpoints, autenticação Argon2id, módulos de câmaras, usuários, seções, desafios com trava atômica `FOR UPDATE`, upload/streaming de mídia, WebSockets em tempo real e expurgo agendado de 24h).
+  - `backend/`: Serviço modular NestJS v12 (REST endpoints, autenticação Argon2id, módulos de câmaras, usuários, seções, desafios com trava atômica `FOR UPDATE`, upload/streaming de mídia, SSE da sala e expurgo agendado de 24h).
   - `docker-compose.yml`: Topologia com 3 serviços essenciais (`db`, `backend`, `web`), volumes persistentes (`pgdata`, `media`) e labels Traefik configuradas para deploy no Coolify.
   - `scripts/`: Scripts operacionais e migrações SQL nativas (`migrate.mjs`).
   - `tests/`: Suíte automatizada de testes de integração, infraestrutura e conformidade (`node:assert`).
@@ -56,8 +56,8 @@ Baseado em `pesquisa/evidencias/2026-11-12-arquitetura-selfhost.md` e decisões 
 - [x] **BE-14**: Módulo de Autenticação, Gestão de Câmaras e Usuários (`AuthModule`, `RoomsModule`, `UsersModule`) com Argon2id, JWT cookies/bearer e `RolesGuard`.
 - [x] **BE-15**: Módulo de Seções, Desafios e Trava Atômica (`ChallengesModule`) com transações atômicas de concorrência (`FOR UPDATE`) e regras de papéis.
 - [x] **BE-16**: Módulo de Submissões, Upload de Mídia e Julgamento (`SubmissionsModule`, `MediaModule`) com validação de magic bytes, limites de 5MB/50MB e regras de rejeição/bloqueio.
-- [x] **BE-17**: Gateway Realtime WebSocket e Expurgo Agendado (`TombeGateway`, `PurgeScheduler`) integrados ao NestJS com isolamento de salas e rotina de 24h.
-- [x] **FE-13**: Integração do Frontend Next.js (`web/`) com o novo backend NestJS (variáveis de ambiente, rewrites e cliente Socket.IO) e limpeza de rotas legadas.
+- [x] **BE-17**: Tempo real da sala e expurgo agendado no NestJS. O transporte atual é SSE (`GET /api/rooms/:code/events`), com isolamento de salas e rotina de expurgo.
+- [x] **FE-13**: Integração do Frontend Next.js (`web/`) com o backend NestJS (variáveis de ambiente, rewrites e cliente SSE da sala) e limpeza de rotas legadas.
 - [x] **DEVOPS-01**: Hardening e padronização do `docker-compose.yml` para deploy nativo no Coolify (Traefik, labels, volumes de mídia e healthchecks).
 
 ---

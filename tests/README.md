@@ -7,7 +7,7 @@ Este diretório contém a suíte completa de testes automatizados do projeto, de
 - `test-auth-nestjs.mjs`: Testes de autenticação, JWT, Argon2id e controle de acesso RBAC.
 - `test-challenges-nestjs.mjs`: Testes de criação, listagem e travas atômicas transacionais de desafios (`FOR UPDATE`).
 - `test-submissions-media-nestjs.mjs`: Testes de envio de prova, validação binária de arquivos e moderação.
-- `test-gateway-purge-nestjs.mjs`: Testes de comunicação em tempo real via WebSocket (`TombeGateway`) e expurgo agendado.
+- `test-gateway-purge-nestjs.mjs`: Testes do stream SSE da sala e do expurgo agendado.
 - `test-schema.mjs`: Validação de esquema do banco de dados relacional.
 - `test-auth.mjs`: Testes de sessão e identificação.
 - `test-challenges.mjs`: Validação de regras de negócios de desafios.

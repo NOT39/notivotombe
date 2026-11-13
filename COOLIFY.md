@@ -18,7 +18,7 @@ O deploy é composto pelos seguintes containers na mesma rede interna (`notivoto
    - Roda como usuário sem privilégios (`node`).
    - Contexto de build em `./apps/backend`.
    - Escuta na porta interna `3001`.
-   - Traefik roteia tráfego com `PathPrefix(/api)` e `PathPrefix(/socket.io)` com prioridade elevada (`priority=100`) diretamente para o backend.
+   - Traefik roteia tráfego com `PathPrefix(/api)` — incluindo o stream SSE — com prioridade elevada (`priority=100`) diretamente para o backend.
    - Persiste fotos e vídeos de desafios no volume Docker nomeado `media`.
 
 3. **`db` (PostgreSQL 16 Alpine):**
@@ -28,7 +28,7 @@ O deploy é composto pelos seguintes containers na mesma rede interna (`notivoto
 
 4. **Consolidação Total (Realtime & Expurgo no Backend):**
    - Os antigos serviços `realtime` e `expirer` foram completamente removidos da base de código.
-   - O gateway WebSocket (`TombeGateway`) e o expurgo agendado (`PurgeScheduler`) operam nativamente dentro do NestJS no serviço `backend`.
+   - O stream SSE da sala e o expurgo agendado (`PurgeScheduler`) operam nativamente dentro do NestJS no serviço `backend`.
 
 ---
 
@@ -85,7 +85,7 @@ PURGE_INTERVAL_MINUTES=15
 2. Defina `DOMAIN=seu-dominio.com` nas **Environment Variables** e deixe o campo **Domains** da UI do serviço `web` vazio para não gerar routers concorrentes (`http-0-*` / `https-0-*`) sobre as labels do `docker-compose.yml` (o `SERVICE_FQDN_WEB` segue suportado como fallback caso utilize o campo da UI).
 3. O Coolify integrará automaticamente as labels Traefik para emissão e renovação automática de certificados SSL gratuitos via Let's Encrypt.
 4. Como as labels de Traefik já estão declaradas no `docker-compose.yml`:
-   - Todas as requisições para `https://tombe.seu-dominio.com/api/*` e `https://tombe.seu-dominio.com/socket.io/*` serão encaminhadas de forma transparente para o `backend`.
+   - Todas as requisições para `https://tombe.seu-dominio.com/api/*` serão encaminhadas de forma transparente para o `backend`.
    - O restante da aplicação será entregue pelo `web` (Next.js).
 5. Caso haja mais de um ambiente na mesma VPS (ex.: `prod` e `dev`), ajuste `PORT_WEB` e `PORT_BACKEND` em cada ambiente para evitar colisão de portas no host.
 
@@ -110,7 +110,7 @@ Para confirmar a saúde da implantação:
    Acesse `https://tombe.seu-dominio.com` no navegador e verifique a renderização da tela de entrada / criação de sala.
 
 3. **Conexão Realtime:**
-   Ao entrar em uma sala de jogo, o badge de presença exibirá status **"Conectado"** (verde), indicando que o handshake WebSocket em `/socket.io/` foi estabelecido com sucesso através do Traefik.
+   Ao entrar em uma sala de jogo, o badge de presença exibirá status **"Sincronizado"** (verde), indicando que o stream SSE em `/api/rooms/<code>/events` foi estabelecido através do Traefik.
 
 ---
 

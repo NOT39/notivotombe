@@ -2,10 +2,11 @@ import { Module } from '@nestjs/common';
 import { SubmissionsService } from './submissions.service';
 import { SubmissionsController } from './submissions.controller';
 import { AuthModule } from '../auth/auth.module';
+import { SseModule } from '../sse/sse.module';
 import { RolesGuard } from '../common/guards/roles.guard';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, SseModule],
   controllers: [SubmissionsController],
   providers: [SubmissionsService, RolesGuard],
   exports: [SubmissionsService],

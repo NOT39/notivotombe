@@ -6,10 +6,14 @@ import {
 } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { UserRole } from '../common/types';
+import { RoomEventBus } from '../sse/room-event.bus';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly events: RoomEventBus,
+  ) {}
 
   async getRoomUsers(roomCode: string) {
     const code = (roomCode || '').trim().toUpperCase();
@@ -118,9 +122,20 @@ export class UsersService {
 
       await client.query('COMMIT');
 
+      const updated = userRes.rows[0];
+      this.events.publish(
+        newRole === 'moderator' ? 'member:promoted' : 'member:demoted',
+        room.id,
+        {
+          userId: updated.id,
+          username: updated.username,
+          role: updated.role,
+        },
+      );
+
       return {
         success: true,
-        user: userRes.rows[0],
+        user: updated,
       };
     } catch (err) {
       await client.query('ROLLBACK');

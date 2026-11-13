@@ -1,0 +1,100 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MutableRefObject } from 'react';
+import { createRoomEventReceiver } from './dispatchers';
+import {
+  PresenceUser,
+  RoomConnectionStatus,
+  RoomRefreshActions,
+  RoomSseEvent,
+} from './types';
+
+export function useRoomEvents(
+  roomCode: string | undefined,
+  options: {
+    snapshotReady: boolean;
+    actionsRef: MutableRefObject<RoomRefreshActions>;
+  },
+) {
+  const [status, setStatus] = useState<RoomConnectionStatus>('connecting');
+  const [error, setError] = useState<string | null>(null);
+  const [presenceList, setPresenceList] = useState<PresenceUser[]>([]);
+
+  const snapshotReadyRef = useRef(options.snapshotReady);
+  snapshotReadyRef.current = options.snapshotReady;
+  const bufferRef = useRef<RoomSseEvent[]>([]);
+  const actionsRef = options.actionsRef;
+  const receiverRef = useRef(createRoomEventReceiver());
+
+  const dispatch = useCallback(
+    (event: RoomSseEvent) => {
+      receiverRef.current.receive(event, {
+        ...actionsRef.current,
+        setPresenceList,
+      });
+    },
+    [actionsRef],
+  );
+
+  useEffect(() => {
+    if (!options.snapshotReady) return;
+    const pending = bufferRef.current.splice(0);
+    for (const event of pending) {
+      dispatch(event);
+    }
+  }, [options.snapshotReady, dispatch]);
+
+  useEffect(() => {
+    if (!roomCode) return;
+
+    const source = new EventSource(
+      `/api/rooms/${encodeURIComponent(roomCode)}/events`,
+      { withCredentials: true },
+    );
+    let opens = 0;
+    setStatus('connecting');
+    setError(null);
+
+    const onRoom = (ev: Event) => {
+      const message = ev as MessageEvent<string>;
+      let parsed: RoomSseEvent;
+      try {
+        parsed = JSON.parse(message.data) as RoomSseEvent;
+      } catch {
+        return;
+      }
+      if (!parsed || typeof parsed.type !== 'string') return;
+      if (!snapshotReadyRef.current) {
+        bufferRef.current.push(parsed);
+        return;
+      }
+      dispatch(parsed);
+    };
+
+    source.addEventListener('room', onRoom);
+    source.onopen = () => {
+      opens += 1;
+      setStatus('connected');
+      setError(null);
+      if (opens > 1) {
+        actionsRef.current.catchUp();
+      }
+    };
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED) {
+        setStatus('error');
+        setError('Falha ao conectar ao servidor em tempo real.');
+        return;
+      }
+      setStatus('connecting');
+    };
+
+    return () => {
+      source.removeEventListener('room', onRoom);
+      source.close();
+    };
+  }, [roomCode, actionsRef, dispatch]);
+
+  return { status, error, presenceList };
+}

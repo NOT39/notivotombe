@@ -1,11 +1,11 @@
 'use client';
 
 import React from 'react';
-import { SocketConnectionStatus } from '@/lib/socket';
+import { RoomConnectionStatus } from '@/lib/sse/types';
 import { Wifi, WifiOff, RefreshCw } from 'lucide-react';
 
 interface ConnectionBadgeProps {
-  status: SocketConnectionStatus;
+  status: RoomConnectionStatus;
   className?: string;
   showText?: boolean;
 }

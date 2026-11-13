@@ -18,7 +18,7 @@
 
 - **Atmosfera Visual & Sonora Imersiva:** Design visceral com estética de papel rasgado, marcas de sangue, tipografia ritualística (*Cinzel Decorative* e *Syne*), efeitos sonoros ambientes e transições táteis.
 - **Concorrência Atômica com Travas Transacionais:** Desafios individuais contam com travas estritas no PostgreSQL (`SELECT ... FOR UPDATE`), garantindo que apenas um jogador assuma a provação simultaneamente sem risco de *race conditions*.
-- **Tempo Real Nativo via WebSockets:** Atualização instantânea de estado da câmara, fila de julgamento, presença de jogadores e encerramento de provações via Socket.IO integrado ao NestJS.
+- **Tempo Real via SSE:** Atualização da câmara, da fila de julgamento, da presença e do encerramento enquanto o membro está conectado. O carregamento da página continua nos GETs da sala.
 - **Validação Rigorosa de Mídias (Magic Bytes):** Upload seguro de fotos (até 5 MB) e vídeos (até 50 MB) com inspeção direta do cabeçalho binário (`file-type`), streaming eficiente com `Accept-Ranges` (HTTP 206) e nomes randomizados via `UUIDv4`.
 - **Retenção Efêmera & Privacidade:** Expurgo automático de salas, mídias e registros em banco após 24 horas de inatividade através de rotinas agendadas (`@nestjs/schedule`).
 - **Arquitetura Self-Host Otimizada para Coolify:** Topologia simplificada com 3 contêineres (`db`, `backend`, `web`), execução estrita como usuário non-root (`node`) e roteamento reverso nativo pelo **Traefik**.
@@ -32,8 +32,8 @@ O projeto é estruturado como um monorepo moderno no diretório `apps/`:
 ```
 notivotombe/
 ├── apps/
-│   ├── web/               # Frontend Next.js 14 (App Router, Tailwind CSS, Lucide, Socket.IO)
-│   └── backend/           # Backend NestJS v12 (REST API, TombeGateway, PurgeScheduler, Auth, DB)
+│   ├── web/               # Frontend Next.js 14 (App Router, Tailwind CSS, Lucide, SSE)
+│   └── backend/           # Backend NestJS v12 (REST API, SSE, PurgeScheduler, Auth, DB)
 ├── scripts/               # Suíte automatizada de testes (node:assert) e migrações SQL nativas
 ├── docker-compose.yml     # Orquestração para desenvolvimento e produção (Traefik/Coolify)
 ├── Dockerfile             # Multi-stage build otimizado para o frontend Next.js
@@ -153,7 +153,7 @@ npm run test:all
 O Notivotombe foi projetado para deploy com 1 clique no **Coolify** utilizando Traefik nativo:
 - Não requer proxies adicionais (Caddy foi descontinuado).
 - Possui renovação automática de certificados SSL (Let's Encrypt).
-- Suporta reconexão estável e balanceamento de WebSockets via HTTP Upgrade.
+- Suporta reconexão do stream SSE da sala através do Traefik.
 
 Consulte o guia completo em [COOLIFY.md](./COOLIFY.md).
 
