@@ -15,7 +15,9 @@ import {
   AlertTriangle,
   Play,
   Maximize2,
+  Download,
 } from 'lucide-react';
+import { buildDownloadUrl } from '@/lib/media-url';
 
 interface SubmissionCardProps {
   submission: PendingSubmission;
@@ -136,23 +138,34 @@ export function SubmissionCard({
 
       {/* Renderização de Mídia (Foto ou Vídeo com Streaming) */}
       {isMedia && submission.media_path && (
-        <div className="rounded-xl overflow-hidden bg-black/60 border border-surface-border max-h-72 flex items-center justify-center relative group">
-          {isVideo ? (
-            <video
-              src={submission.media_path}
-              controls
-              playsInline
-              preload="metadata"
-              className="max-h-72 w-full object-contain rounded-lg"
-            />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={submission.media_path}
-              alt={`Comprovação de ${submission.username}`}
-              className="max-h-72 w-full object-contain rounded-lg"
-            />
-          )}
+        <div className="space-y-2">
+          <div className="rounded-xl overflow-hidden bg-black/60 border border-surface-border max-h-72 flex items-center justify-center relative group">
+            {isVideo ? (
+              <video
+                src={submission.media_path}
+                controls
+                playsInline
+                preload="metadata"
+                className="max-h-72 w-full object-contain rounded-lg"
+              />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={submission.media_path}
+                alt={`Comprovação de ${submission.username}`}
+                className="max-h-72 w-full object-contain rounded-lg"
+              />
+            )}
+          </div>
+
+          <a
+            href={buildDownloadUrl(submission.media_path)}
+            download
+            className="w-full min-h-[40px] py-2 px-3 visceral-btn-secondary text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition"
+          >
+            <Download className="w-3.5 h-3.5 text-intention-arterial shrink-0" />
+            <span>Baixar Prova</span>
+          </a>
         </div>
       )}
 
