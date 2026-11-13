@@ -34,6 +34,10 @@ async function runInfraTests() {
   for (const srv of requiredServices) {
     assert.ok(composeContent.includes(srv), `docker-compose.yml deve conter o serviço ${srv}`);
   }
+  assert.ok(
+    !/^name:\s*notivotombe\b/m.test(composeContent),
+    'docker-compose.yml não deve fixar name: notivotombe no topo para não colidir com COMPOSE_PROJECT_NAME do Coolify',
+  );
 
   // Serviços legados devem estar removidos da topologia
   assert.ok(
@@ -86,6 +90,14 @@ async function runInfraTests() {
     composeContent.includes('BACKEND_URL: ${BACKEND_URL:-http://backend:3001}'),
     'Serviço web deve injetar BACKEND_URL',
   );
+  assert.ok(
+    /web:[\s\S]*?PORT:\s*"3000"/.test(composeContent),
+    'Serviço web deve fixar PORT: "3000"',
+  );
+  assert.ok(
+    /web:[\s\S]*?HOSTNAME:\s*"0\.0\.0\.0"/.test(composeContent),
+    'Serviço web deve fixar HOSTNAME: "0.0.0.0"',
+  );
 
   // 4. Auditoria do banco de dados (db)
   console.log('[Test DEVOPS-01] 4. Validando banco de dados PostgreSQL 16...');
@@ -108,21 +120,48 @@ async function runInfraTests() {
     composeContent.includes('traefik.enable=true'),
     'Compose deve habilitar labels do Traefik para deploy no Coolify',
   );
+  const dockerNetworkMatches = composeContent.match(/traefik\.docker\.network=\$\{COOLIFY_NETWORK:-coolify\}/g) || [];
+  assert.strictEqual(
+    dockerNetworkMatches.length,
+    2,
+    'backend e web devem declarar traefik.docker.network=${COOLIFY_NETWORK:-coolify}',
+  );
   assert.ok(
-    composeContent.includes('traefik.http.routers.backend.rule='),
-    'Traefik deve conter router dedicado para o backend',
+    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.rule='),
+    'Traefik deve conter router HTTPS parametrizado para o backend',
+  );
+  assert.ok(
+    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-http.rule='),
+    'Traefik deve conter router HTTP parametrizado para o backend',
   );
   assert.ok(
     composeContent.includes('PathPrefix(`/api`)') && composeContent.includes('PathPrefix(`/socket.io`)'),
     'Router do backend no Traefik deve interceptar /api e /socket.io com WebSocket',
   );
   assert.ok(
-    composeContent.includes('traefik.http.routers.backend.priority=100'),
+    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.priority=100'),
     'Router do backend deve ter prioridade alta (100) sobre o frontend',
   );
   assert.ok(
-    composeContent.includes('traefik.http.routers.web.rule='),
-    'Traefik deve conter router para o serviço web',
+    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.rule='),
+    'Traefik deve conter router HTTPS parametrizado para o serviço web',
+  );
+  assert.ok(
+    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web-http.rule='),
+    'Traefik deve conter router HTTP parametrizado para o serviço web',
+  );
+  assert.ok(
+    !composeContent.includes('entrypoints=http,https'),
+    'Traefik deve separar routers HTTP e HTTPS (sem entrypoints=http,https combinado com tls=true)',
+  );
+  assert.ok(
+    composeContent.includes('redirectscheme.scheme=https') &&
+      composeContent.includes('redirectscheme.permanent=true'),
+    'Routers HTTP devem redirecionar permanentemente para HTTPS via redirectscheme',
+  );
+  assert.ok(
+    composeContent.includes('Host(`${DOMAIN:-${SERVICE_FQDN_WEB:-localhost}}`)'),
+    'Regras Host do Traefik devem suportar DOMAIN com fallback para SERVICE_FQDN_WEB e localhost',
   );
 
   const securityHeaderDirectives = [
@@ -191,6 +230,10 @@ async function runInfraTests() {
     '.env.example deve documentar PURGE_INTERVAL_MINUTES',
   );
   assert.ok(
+    envExample.includes('COOLIFY_NETWORK='),
+    '.env.example deve documentar COOLIFY_NETWORK',
+  );
+  assert.ok(
     !envExample.includes('PURGE_CRON_INTERVAL'),
     'A variável descontinuada PURGE_CRON_INTERVAL não deve mais aparecer no .env.example',
   );
@@ -212,6 +255,18 @@ async function runInfraTests() {
   assert.ok(coolifyMd.includes('Traefik'), 'COOLIFY.md deve explicar o roteamento via Traefik');
   assert.ok(coolifyMd.includes('Runtime only'), 'COOLIFY.md deve orientar configurar NODE_ENV como Runtime only');
   assert.ok(coolifyMd.includes('NODE_ENV'), 'COOLIFY.md deve documentar o comportamento de NODE_ENV no build');
+  assert.ok(
+    coolifyMd.includes('Connect To Predefined Network'),
+    'COOLIFY.md deve documentar Connect To Predefined Network',
+  );
+  assert.ok(
+    coolifyMd.includes('traefik.docker.network'),
+    'COOLIFY.md deve mencionar traefik.docker.network',
+  );
+  assert.ok(
+    coolifyMd.includes('504 Gateway Timeout'),
+    'COOLIFY.md deve documentar o troubleshooting de 504 Gateway Timeout',
+  );
   assert.ok(
     coolifyMd.includes('PURGE_INTERVAL_MINUTES'),
     'COOLIFY.md deve documentar PURGE_INTERVAL_MINUTES',
