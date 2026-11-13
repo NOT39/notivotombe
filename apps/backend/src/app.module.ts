@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { ScheduleModule } from '@nestjs/schedule';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
@@ -13,7 +12,6 @@ import { PurgeModule } from './purge/purge.module';
 
 @Module({
   imports: [
-    ScheduleModule.forRoot(),
     DatabaseModule,
     HealthModule,
     AuthModule,

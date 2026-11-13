@@ -72,7 +72,13 @@ NODE_ENV=production
 # URLs de roteamento interno
 INTERNAL_API_URL=http://backend:3001
 BACKEND_URL=http://backend:3001
+
+# Intervalo do expurgo agendado de câmaras e mídias expiradas, em minutos inteiros (1–1440; padrão: 15)
+# Em VPS pequena, aumente para 30 ou 60 para reduzir o consumo de recursos
+PURGE_INTERVAL_MINUTES=15
 ```
+
+> **Variável descontinuada:** `PURGE_CRON_INTERVAL` (expressão cron do expurgo) foi substituída por `PURGE_INTERVAL_MINUTES` e é **ignorada** pelo backend. Se ela ainda estiver definida no painel, remova-a e use `PURGE_INTERVAL_MINUTES` com um número inteiro de minutos (1–1440, padrão 15).
 
 ### Passo 4: Configuração de Domínio e SSL no Coolify
 1. Nas configurações do serviço `web`, adicione o seu FQDN (ex.: `https://tombe.seu-dominio.com`).
