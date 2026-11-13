@@ -7,6 +7,7 @@ import {
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { DatabaseService } from '../database/database.service';
+import { getMediaDir } from '../media/media.service';
 
 @Injectable()
 export class RoomsService {
@@ -86,7 +87,7 @@ export class RoomsService {
 
     // Remove pasta física de mídias da câmara se existir
     try {
-      const mediaDir = process.env.MEDIA_DIR || '/data/media';
+      const mediaDir = getMediaDir();
       const roomFolder = path.join(mediaDir, 'rooms', room.id);
       if (fs.existsSync(roomFolder)) {
         fs.rmSync(roomFolder, { recursive: true, force: true });

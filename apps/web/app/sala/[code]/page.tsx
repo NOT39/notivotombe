@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useSocket, PresenceUser } from '@/lib/socket';
-import { ConnectionBadge, RoomClosedModal } from '@/components/room';
+import { ConnectionBadge, RoomClosedModal, CloseRoomConfirmModal } from '@/components/room';
 import { ChallengeBoard, ProofSubmissionModal, RedemptionScrollModal, ApprovedSubmissionReward } from '@/components/challenges';
 import { SacrificeTablePanel } from '@/components/moderation';
 import {
@@ -72,6 +72,7 @@ export default function SalaLivePage() {
   // Room closure state (RF-24 / RF-26 / FL-04 / D-06)
   const [isRoomClosed, setIsRoomClosed] = useState(false);
   const [closureReason, setClosureReason] = useState<string | null>(null);
+  const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
 
   // Busca dados da sessão autenticada (se existir)
   const fetchAuthMe = useCallback(() => {
@@ -308,26 +309,8 @@ export default function SalaLivePage() {
     }
   };
 
-  const handleCloseRoom = async () => {
-    const confirmed = window.confirm(
-      'Tem certeza de que deseja encerrar e expurgar esta câmara ritual agora? Todas as mídias, desafios e participantes serão permanentemente deletados do banco e disco conforme a política de privacidade (D-06).',
-    );
-    if (!confirmed) return;
-
-    try {
-      const res = await fetch(`/api/rooms/${roomCode}`, {
-        method: 'DELETE',
-      });
-      if (res.ok) {
-        emitStateChange({ type: 'room:closed' });
-        router.push(`/sala/${roomCode}/encerrada`);
-      } else {
-        const data = await res.json().catch(() => ({}));
-        alert(data.error || 'Falha ao encerrar a câmara ritual.');
-      }
-    } catch {
-      alert('Erro de conexão ao encerrar a câmara.');
-    }
+  const handleCloseRoom = () => {
+    setIsCloseConfirmOpen(true);
   };
 
   // Separação de membros por papel para o painel lateral
@@ -672,6 +655,18 @@ export default function SalaLivePage() {
           onClose={() => setActiveRedemptionSubmission(null)}
         />
       )}
+
+      {/* Modal de Confirmação e Backup ZIP antes de Encerrar a Câmara */}
+      <CloseRoomConfirmModal
+        isOpen={isCloseConfirmOpen && !isRoomClosed}
+        roomCode={roomCode}
+        onClose={() => setIsCloseConfirmOpen(false)}
+        onRoomPurged={() => {
+          setIsCloseConfirmOpen(false);
+          emitStateChange({ type: 'room:closed' });
+          router.push(`/sala/${roomCode}/encerrada`);
+        }}
+      />
 
       {/* Modal de Encerramento e Expurgo da Câmara (FE-08) */}
       <RoomClosedModal
