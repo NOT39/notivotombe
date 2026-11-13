@@ -33,6 +33,7 @@ services:
       MEDIA_DIR: ${MEDIA_DIR:-/data/media}
       PORT: "3001"
       NODE_ENV: ${NODE_ENV:-production}
+      PURGE_INTERVAL_MINUTES: ${PURGE_INTERVAL_MINUTES:-15}
     volumes:
       - media:/data/media
     expose:

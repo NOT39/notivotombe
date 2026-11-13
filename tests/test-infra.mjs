@@ -186,6 +186,14 @@ async function runInfraTests() {
   assert.ok(envExample.includes('DOMAIN='), 'Deve listar DOMAIN');
   assert.ok(envExample.includes('INTERNAL_API_URL='), 'Deve listar INTERNAL_API_URL');
   assert.ok(envExample.includes('BACKEND_URL='), 'Deve listar BACKEND_URL');
+  assert.ok(
+    envExample.includes('PURGE_INTERVAL_MINUTES='),
+    '.env.example deve documentar PURGE_INTERVAL_MINUTES',
+  );
+  assert.ok(
+    !envExample.includes('PURGE_CRON_INTERVAL'),
+    'A variável descontinuada PURGE_CRON_INTERVAL não deve mais aparecer no .env.example',
+  );
 
   // 8. Auditoria do .gitignore
   console.log('[Test DEVOPS-01] 8. Validando regras do .gitignore...');
@@ -204,6 +212,18 @@ async function runInfraTests() {
   assert.ok(coolifyMd.includes('Traefik'), 'COOLIFY.md deve explicar o roteamento via Traefik');
   assert.ok(coolifyMd.includes('Runtime only'), 'COOLIFY.md deve orientar configurar NODE_ENV como Runtime only');
   assert.ok(coolifyMd.includes('NODE_ENV'), 'COOLIFY.md deve documentar o comportamento de NODE_ENV no build');
+  assert.ok(
+    coolifyMd.includes('PURGE_INTERVAL_MINUTES'),
+    'COOLIFY.md deve documentar PURGE_INTERVAL_MINUTES',
+  );
+  assert.ok(
+    coolifyMd.includes('PURGE_CRON_INTERVAL'),
+    'COOLIFY.md deve registrar a descontinuação de PURGE_CRON_INTERVAL',
+  );
+  assert.ok(
+    composeContent.includes('PURGE_INTERVAL_MINUTES'),
+    'docker-compose.yml deve repassar PURGE_INTERVAL_MINUTES ao backend',
+  );
 
   // 9.1 Auditoria de .dockerignore
   console.log('[Test DEVOPS] 9.1. Validando arquivos .dockerignore...');
