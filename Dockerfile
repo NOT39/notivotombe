@@ -10,6 +10,8 @@ COPY apps/backend/package.json ./apps/backend/
 RUN npm install --include=dev
 
 FROM base AS builder
+ARG INTERNAL_API_URL=http://backend:3001
+ENV INTERNAL_API_URL=$INTERNAL_API_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm --workspace=apps/web run build
