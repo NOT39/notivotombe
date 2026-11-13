@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Credentials: true
+Access-Control-Expose-Headers: Content-Disposition
+Content-Type: application/json; charset=utf-8
+Content-Length: 73
+ETag: W/"49-NyPSBI5awawUd1i66k2EXGd3d1o"
+Date: Fri, 13 Nov 2026 22:35:20 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
