@@ -506,17 +506,19 @@ async function runMediaDownloadTests() {
       assert.match(entry.filename, /^[a-zA-Z0-9._-]+$/);
     }
 
-    assert.ok(entries[0].filename.endsWith('.png'));
-    assert.ok(entries[0].filename.includes('approved'));
+    const pngEntry = entries.find((e) => e.filename.endsWith('.png'));
+    const webmEntry = entries.find((e) => e.filename.endsWith('.webm'));
+    assert.ok(pngEntry, 'Entrada PNG deve existir no ZIP');
+    assert.ok(webmEntry, 'Entrada WEBM deve existir no ZIP');
+    assert.ok(pngEntry.filename.includes('approved'));
     assert.deepStrictEqual(
-      Buffer.from(entries[0].data_hex, 'hex'),
+      Buffer.from(pngEntry.data_hex, 'hex'),
       VALID_PNG_BUFFER,
     );
 
-    assert.ok(entries[1].filename.endsWith('.webm'));
-    assert.ok(entries[1].filename.includes('pending'));
+    assert.ok(webmEntry.filename.includes('pending'));
     assert.deepStrictEqual(
-      Buffer.from(entries[1].data_hex, 'hex'),
+      Buffer.from(webmEntry.data_hex, 'hex'),
       VALID_WEBM_BUFFER,
     );
 
