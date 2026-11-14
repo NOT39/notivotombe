@@ -20,6 +20,8 @@
  */
 import * as assert from 'node:assert';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import pg from 'pg';
 
 const testDatabaseUrl =
@@ -49,6 +51,14 @@ const VALID_WEBM_BUFFER = Buffer.from([
   0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81,
   0x01, 0x42, 0xf2, 0x81, 0x04, 0x42, 0xf3, 0x81, 0x08, 0x42, 0x82, 0x84,
   0x77, 0x65, 0x62, 0x6d, 0x42, 0x87, 0x81, 0x02, 0x42, 0x85, 0x81, 0x02,
+]);
+
+// Container QuickTime (.mov) válido canônico
+const VALID_MOV_BUFFER = Buffer.from([
+  0x00, 0x00, 0x00, 0x14, 0x66, 0x74, 0x79, 0x70,
+  0x71, 0x74, 0x20, 0x20, 0x00, 0x00, 0x02, 0x00,
+  0x71, 0x74, 0x20, 0x20, 0x00, 0x00, 0x00, 0x08,
+  0x6d, 0x64, 0x61, 0x74,
 ]);
 
 async function runSubmissionsMediaNestJSTests() {
@@ -331,6 +341,40 @@ async function runSubmissionsMediaNestJSTests() {
     const videoData = await validVideoUploadRes.json();
     assert.strictEqual(videoData.type, 'video');
     assert.strictEqual(videoData.mime, 'video/webm');
+
+    // Upload de vídeo válido QuickTime (.mov) -> 201 Created
+    const validMovForm = new FormData();
+    validMovForm.append(
+      'file',
+      new Blob([VALID_MOV_BUFFER], { type: 'video/quicktime' }),
+      'video_ios.mov',
+    );
+    const validMovUploadRes = await fetch(`${baseUrl}/rooms/${roomCode}/upload`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${p1Token}` },
+      body: validMovForm,
+    });
+    assert.strictEqual(validMovUploadRes.status, 201);
+    const movData = await validMovUploadRes.json();
+    assert.strictEqual(movData.type, 'video');
+    assert.strictEqual(movData.mime, 'video/quicktime');
+    assert.ok(movData.filename.endsWith('.mov'), 'Filename deve terminar em .mov');
+
+    const streamMovRes = await fetch(
+      `${baseUrl}/media/${roomId}/${movData.filename}`,
+      {
+        headers: { Authorization: `Bearer ${p1Token}` },
+      },
+    );
+    assert.strictEqual(streamMovRes.status, 200);
+    assert.strictEqual(streamMovRes.headers.get('content-type'), 'video/quicktime');
+
+    const mediaDir =
+      process.env.MEDIA_DIR || path.resolve(process.cwd(), 'data', 'media');
+    const movDiskPath = path.join(mediaDir, 'rooms', roomId, movData.filename);
+    if (fs.existsSync(movDiskPath)) {
+      fs.unlinkSync(movDiskPath);
+    }
 
     // ========================================================
     // 5. TESTES DE STREAMING DE MÍDIA (GET /api/media/:roomId/:filename)

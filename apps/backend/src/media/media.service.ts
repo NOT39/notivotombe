@@ -29,16 +29,17 @@ export const ALLOWED_IMAGE_MIMES = [
 export const ALLOWED_VIDEO_MIMES = [
   'video/mp4',
   'video/webm',
+  'video/quicktime',
 ] as const;
 
 export const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const SAFE_FILENAME_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|webp|mp4|webm)$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|webp|mp4|webm|mov)$/i;
 
 export const MEDIA_PATH_REGEX =
-  /^\/api\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp|mp4|webm))$/i;
+  /^\/api\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp|mp4|webm|mov))$/i;
 
 function sanitizeSlug(value: string, fallback: string, maxLen = 32): string {
   const normalized = (value || '')
@@ -58,6 +59,7 @@ const EXT_MIME_MAP: Record<string, string> = {
   '.webp': 'image/webp',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
 };
 
 export function getMediaDir(): string {
@@ -147,7 +149,7 @@ export class MediaService {
 
     if (!isImage && !isVideo) {
       throw new UnsupportedMediaTypeException(
-        `Tipo de mídia (${detected.mime}) não permitido. Apenas JPEG, PNG, WebP, MP4 e WebM são aceitos.`,
+        `Tipo de mídia (${detected.mime}) não permitido. Apenas JPEG, PNG, WebP, MP4, WebM e MOV são aceitos.`,
       );
     }
 
