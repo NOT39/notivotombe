@@ -3,6 +3,7 @@ import {
   buildVideoCompressionPasses,
   compressToLimit,
   resolveVideoCompressionConfig,
+  shouldBypassVideoCompression,
 } from './compress-media.mjs';
 import type { CompressResult } from './compress-photo';
 
@@ -119,6 +120,11 @@ export async function compressVideo(
   limitBytes: number,
   onProgress?: (percent: number) => void,
 ): Promise<CompressResult> {
+  if (shouldBypassVideoCompression(file, limitBytes)) {
+    onProgress?.(100);
+    return { ok: true, file };
+  }
+
   let ffmpeg: FfmpegInstance;
   try {
     ffmpeg = await loadFfmpeg();

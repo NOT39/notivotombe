@@ -81,14 +81,15 @@ PURGE_INTERVAL_MINUTES=15
 MAX_PHOTO_MB=10
 MAX_VIDEO_MB=100
 
-# Compressão rápida de vídeo no navegador (WASM — aplicadas no build do Next.js)
+# Compressão de vídeo no navegador (WASM — aplicadas no build do Next.js)
+# Vídeos dentro do limite fazem bypass imediato; acima do limite comprimem em 1080p (1920) com ultrafast.
 # Níveis: fast (padrão) | balanced | compact
 NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL=fast
-# Sobrescritas opcionais: preset (ultrafast|superfast|veryfast|faster|fast), CRF (18–45), lado máx (240–1920), FPS (10–60)
+# Sobrescritas opcionais: preset (ultrafast|superfast|veryfast|faster|fast), CRF (18–45), lado máx (240–3840), FPS (10–60)
 NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET=ultrafast
-NEXT_PUBLIC_VIDEO_COMPRESSION_CRF=30
-NEXT_PUBLIC_VIDEO_MAX_SIDE=640
-NEXT_PUBLIC_VIDEO_MAX_FPS=24
+NEXT_PUBLIC_VIDEO_COMPRESSION_CRF=28
+NEXT_PUBLIC_VIDEO_MAX_SIDE=1920
+NEXT_PUBLIC_VIDEO_MAX_FPS=30
 ```
 
 > **Variável descontinuada:** `PURGE_CRON_INTERVAL` (expressão cron do expurgo) foi substituída por `PURGE_INTERVAL_MINUTES` e é **ignorada** pelo backend. Se ela ainda estiver definida no painel, remova-a e use `PURGE_INTERVAL_MINUTES` com um número inteiro de minutos (1–1440, padrão 15).

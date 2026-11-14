@@ -11,6 +11,7 @@ import {
   compressToLimit,
   resolveVideoCompressionConfig,
   scaleFilter,
+  shouldBypassVideoCompression,
 } from '../apps/web/lib/compress-media.mjs';
 
 async function testFirstPassAlwaysRuns() {
@@ -111,32 +112,37 @@ async function testVideoCompressionConfigAndArgs() {
   console.log('[Test COMPRESS] 5. Config, perfis, passes e args FFmpeg...');
   const defaultCfg = resolveVideoCompressionConfig({});
   assert.deepStrictEqual(defaultCfg, VIDEO_COMPRESSION_LEVELS.fast);
+  assert.strictEqual(defaultCfg.maxSide, 1920);
+  assert.strictEqual(defaultCfg.crf, 28);
+  assert.strictEqual(defaultCfg.maxFps, 30);
   assert.ok(ALLOWED_VIDEO_PRESETS.includes(defaultCfg.preset));
 
   const balancedCfg = resolveVideoCompressionConfig({
     NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL: ' BALANCED ',
   });
   assert.deepStrictEqual(balancedCfg, VIDEO_COMPRESSION_LEVELS.balanced);
+  assert.strictEqual(balancedCfg.maxSide, 1920);
 
   const compactCfg = resolveVideoCompressionConfig({
     NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL: 'compact',
   });
   assert.deepStrictEqual(compactCfg, VIDEO_COMPRESSION_LEVELS.compact);
+  assert.strictEqual(compactCfg.maxSide, 1920);
 
   const overriddenCfg = resolveVideoCompressionConfig({
     NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL: 'balanced',
     NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET: 'superfast',
     NEXT_PUBLIC_VIDEO_COMPRESSION_CRF: '31',
-    NEXT_PUBLIC_VIDEO_MAX_SIDE: '721',
+    NEXT_PUBLIC_VIDEO_MAX_SIDE: '2561',
     NEXT_PUBLIC_VIDEO_MAX_FPS: '30',
   });
   assert.deepStrictEqual(overriddenCfg, {
     level: 'balanced',
     preset: 'superfast',
-    maxSide: 720,
+    maxSide: 2560,
     crf: 31,
     maxFps: 30,
-    audioBitrate: '96k',
+    audioBitrate: '128k',
   });
 
   const invalidFallback = resolveVideoCompressionConfig({
@@ -150,20 +156,22 @@ async function testVideoCompressionConfigAndArgs() {
 
   const fastPasses = buildVideoCompressionPasses(defaultCfg);
   assert.strictEqual(fastPasses.length, 2);
-  assert.strictEqual(fastPasses[0].maxSide, 640);
-  assert.strictEqual(fastPasses[0].crf, 30);
-  assert.strictEqual(fastPasses[1].maxSide, 480);
+  assert.strictEqual(fastPasses[0].maxSide, 1920);
+  assert.strictEqual(fastPasses[0].crf, 28);
+  assert.strictEqual(fastPasses[1].maxSide, 1920);
   assert.strictEqual(fastPasses[1].crf, 35);
+  assert.strictEqual(fastPasses[1].maxFps, 24);
 
   const singlePass = buildVideoCompressionPasses({
     ...compactCfg,
-    maxSide: 480,
+    maxSide: 1920,
     crf: 35,
   });
   assert.strictEqual(singlePass.length, 1);
 
-  const filter = scaleFilter(640);
+  const filter = scaleFilter(1920);
   assert.ok(filter.includes('flags=fast_bilinear'));
+  assert.ok(filter.includes('min(1920,iw)'));
 
   const args = buildFfmpegTranscodeArgs({
     inputName: 'input.mp4',
@@ -179,10 +187,58 @@ async function testVideoCompressionConfigAndArgs() {
   assert.ok(args.includes('-tune'));
   assert.strictEqual(args[args.indexOf('-tune') + 1], 'zerolatency');
   assert.ok(args.includes('-r'));
-  assert.strictEqual(args[args.indexOf('-r') + 1], '24');
+  assert.strictEqual(args[args.indexOf('-r') + 1], '30');
   assert.ok(args.includes('-vf'));
   assert.ok(args[args.indexOf('-vf') + 1].includes('flags=fast_bilinear'));
   console.log('[Test COMPRESS] ✅ config, passes e args FFmpeg validados');
+}
+
+async function testBypassVideoCompression() {
+  console.log('[Test COMPRESS] 6. Bypass imediato para vídeos dentro do limite...');
+  const limit = 100 * 1024 * 1024;
+  assert.strictEqual(
+    shouldBypassVideoCompression(
+      { size: 50 * 1024 * 1024, type: 'video/mp4', name: 'prova.mp4' },
+      limit,
+    ),
+    true,
+  );
+  assert.strictEqual(
+    shouldBypassVideoCompression(
+      { size: limit, type: 'video/webm', name: 'prova.webm' },
+      limit,
+    ),
+    true,
+  );
+  assert.strictEqual(
+    shouldBypassVideoCompression(
+      { size: 1024, type: 'application/octet-stream', name: 'clip.MP4' },
+      limit,
+    ),
+    true,
+  );
+  assert.strictEqual(
+    shouldBypassVideoCompression(
+      { size: limit + 1, type: 'video/mp4', name: 'grande.mp4' },
+      limit,
+    ),
+    false,
+  );
+  assert.strictEqual(
+    shouldBypassVideoCompression(
+      { size: 1024, type: 'video/quicktime', name: 'video.mov' },
+      limit,
+    ),
+    false,
+  );
+  assert.strictEqual(
+    shouldBypassVideoCompression(
+      { size: 0, type: 'video/mp4', name: 'vazio.mp4' },
+      limit,
+    ),
+    false,
+  );
+  console.log('[Test COMPRESS] ✅ bypass imediato validado');
 }
 
 async function run() {
@@ -192,6 +248,7 @@ async function run() {
   await testNeverFits();
   await testEncoderFailure();
   await testVideoCompressionConfigAndArgs();
+  await testBypassVideoCompression();
   console.log('✅ TESTES DE COMPRESSÃO CONCLUÍDOS COM 100% DE SUCESSO!');
 }
 

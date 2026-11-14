@@ -2,25 +2,25 @@ export const VIDEO_COMPRESSION_LEVELS = {
   fast: {
     level: 'fast',
     preset: 'ultrafast',
-    maxSide: 640,
-    crf: 30,
-    maxFps: 24,
-    audioBitrate: '64k',
+    maxSide: 1920,
+    crf: 28,
+    maxFps: 30,
+    audioBitrate: '96k',
   },
   balanced: {
     level: 'balanced',
     preset: 'ultrafast',
-    maxSide: 854,
-    crf: 28,
-    maxFps: 24,
-    audioBitrate: '96k',
+    maxSide: 1920,
+    crf: 26,
+    maxFps: 30,
+    audioBitrate: '128k',
   },
   compact: {
     level: 'compact',
     preset: 'ultrafast',
-    maxSide: 480,
-    crf: 33,
-    maxFps: 20,
+    maxSide: 1920,
+    crf: 32,
+    maxFps: 24,
     audioBitrate: '64k',
   },
 };
@@ -68,7 +68,7 @@ export function resolveVideoCompressionConfig(env = {}) {
   const parsedMaxSide = parseBoundedInt(
     env?.NEXT_PUBLIC_VIDEO_MAX_SIDE,
     240,
-    1920,
+    3840,
   );
   const maxSide =
     parsedMaxSide !== null ? Math.floor(parsedMaxSide / 2) * 2 : base.maxSide;
@@ -95,20 +95,33 @@ export function buildVideoCompressionPasses(config) {
     audioBitrate: config.audioBitrate,
   };
 
-  if (primary.maxSide <= 480 && primary.crf >= 35) {
+  if (primary.crf >= 35) {
     return [primary];
   }
 
   return [
     primary,
     {
-      maxSide: Math.min(config.maxSide, 480),
+      maxSide: config.maxSide,
       crf: Math.min(40, Math.max(config.crf + 5, 35)),
       preset: 'ultrafast',
-      maxFps: Math.min(config.maxFps, 20),
+      maxFps: Math.min(config.maxFps, 24),
       audioBitrate: '64k',
     },
   ];
+}
+
+export function shouldBypassVideoCompression(file, limitBytes) {
+  if (!file || typeof file.size !== 'number' || file.size <= 0) return false;
+  if (typeof limitBytes !== 'number' || limitBytes <= 0) return false;
+  const mime = typeof file.type === 'string' ? file.type.toLowerCase() : '';
+  const name = typeof file.name === 'string' ? file.name.toLowerCase() : '';
+  const isSupportedContainer =
+    mime === 'video/mp4' ||
+    mime === 'video/webm' ||
+    ((mime === '' || mime === 'application/octet-stream') &&
+      (name.endsWith('.mp4') || name.endsWith('.webm')));
+  return isSupportedContainer && file.size <= limitBytes;
 }
 
 export function scaleFilter(maxSide) {
