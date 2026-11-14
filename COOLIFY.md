@@ -48,9 +48,6 @@ O deploy é composto pelos seguintes containers na mesma rede interna (`notivoto
 No painel de **Environment Variables** da aplicação no Coolify, defina as seguintes chaves obrigatórias:
 
 ```env
-# Identificador único do projeto Docker Compose por ambiente (Produção: notivotombe-prod | Staging: notivotombe-staging)
-COMPOSE_PROJECT_NAME=notivotombe-prod
-
 # Domínio público apontado para o seu servidor Coolify
 DOMAIN=tombe.seu-dominio.com
 
@@ -95,10 +92,6 @@ MAX_VIDEO_MB=100
    - Todas as requisições para `https://tombe.seu-dominio.com/api/*` serão encaminhadas de forma transparente para o `backend`.
    - O restante da aplicação será entregue pelo `web` (Next.js).
 5. Caso haja mais de um ambiente na mesma VPS (ex.: `prod` e `dev`), ajuste `PORT_WEB` e `PORT_BACKEND` em cada ambiente para evitar colisão de portas no host.
-6. **Isolamento Multi-Ambiente (Produção + Staging na mesma VPS):**
-   - Configure valores distintos em cada ambiente para `DOMAIN` (`tombe.seu-dominio.com` vs `staging.tombe.seu-dominio.com`), `COMPOSE_PROJECT_NAME` (`notivotombe-prod` vs `notivotombe-staging`) e `PORT_WEB`/`PORT_BACKEND` (`3000`/`3001` vs `3002`/`3003`).
-   - Desmarque a opção **"Escape special characters in labels?"** nas configurações de ambas as aplicações no Coolify para permitir a expansão de `${COMPOSE_PROJECT_NAME:-notivotombe}` e `${DOMAIN:-localhost}` nas labels do Traefik.
-   - O `docker-compose.yml` omite intencionalmente `traefik.http.services.*` e `.service=` nos routers para que o Traefik gere services isolados por container/UUID (`backend-<uuid>@docker` e `web-<uuid>@docker`) a partir de `expose: ["3001"]` e `expose: ["3000"]`, evitando que Produção e Staging compartilhem um LoadBalancer Round-Robin 50/50.
 
 ### Passo 5: Deploy
 1. Clique em **Deploy**.
@@ -138,12 +131,6 @@ Quando o container `web` já está `Ready` na porta `3000`, mas o Traefik retorn
 2. Confirme que `DOMAIN` está definido obrigatoriamente nas **Environment Variables** (ex.: `DOMAIN=app.seu-dominio.com` em Produção ou `DOMAIN=staging.seu-dominio.com` em Staging), já que o Docker Compose não suporta expansão aninhada `${A:-${B}}`, e deixe o campo **Domains** da UI do serviço `web` vazio para evitar routers concorrentes (`http-0-*` / `https-0-*`).
 3. Caso exista resquício de deploy anterior no proxy, execute **Reload / Restart Proxy** no painel do Coolify antes do deploy.
 4. Mantenha `NODE_ENV=production` como **Runtime only** e verifique `PORT_WEB`/`PORT_BACKEND` caso existam múltiplos ambientes na mesma VPS.
-
-### Isolamento Multi-Ambiente (Produção + Staging na mesma VPS)
-Se requisições entre Produção e Staging estiverem alternando (LoadBalancer Round-Robin 50/50) ou as labels do Traefik aparecerem literais (`${COMPOSE_PROJECT_NAME...}`):
-1. Confirme que `DOMAIN` (`tombe.seu-dominio.com` vs `staging.tombe.seu-dominio.com`), `COMPOSE_PROJECT_NAME` (`notivotombe-prod` vs `notivotombe-staging`) e `PORT_WEB`/`PORT_BACKEND` (`3000`/`3001` vs `3002`/`3003`) estão distintos entre Produção e Staging.
-2. Desmarque **"Escape special characters in labels?"** em ambas as aplicações no Coolify para que `${COMPOSE_PROJECT_NAME:-notivotombe}` e `${DOMAIN:-localhost}` sejam expandidos nas labels do Traefik.
-3. Mantenha `traefik.http.services.*` e `.service=` omitidos no `docker-compose.yml`, permitindo que o Traefik crie services isolados por container/UUID (`backend-<uuid>@docker` e `web-<uuid>@docker`) via `expose: ["3001"]` e `expose: ["3000"]`.
 
 ### Erro 404 em `/_next/static/*` ou `NS_ERROR_CORRUPTED_CONTENT`
 Esse sintoma ocorre quando o HTML de um build referencia hashes de CSS/JS de outro build (cache de proxy/CDN, múltiplos containers ativos ou cache de camada Docker desatualizado). Ao identificar 404 em `/_next/static`:
