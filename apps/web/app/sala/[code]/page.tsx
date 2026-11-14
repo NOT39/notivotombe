@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useRoomEvents } from '@/lib/sse/use-room-events';
-import { RoomRefreshActions } from '@/lib/sse/types';
+import { RoomRefreshActions, RoomSnapshotPayload } from '@/lib/sse/types';
 import { ConnectionBadge, RoomClosedModal, CloseRoomConfirmModal } from '@/components/room';
 import { ChallengeBoard, ProofSubmissionModal, RedemptionScrollModal, ApprovedSubmissionReward } from '@/components/challenges';
 import { SacrificeTablePanel } from '@/components/moderation';
@@ -76,10 +76,14 @@ export default function SalaLivePage() {
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
   const [snapshotReady, setSnapshotReady] = useState(false);
   const initialSnapshot = useRef(false);
+  const roleRef = useRef<UserRole>('player');
 
   // Busca dados da sessão autenticada (se existir)
   const fetchAuthMe = useCallback(() => {
-    return fetch('/api/auth/me')
+    return fetch('/api/auth/me', {
+      cache: 'no-store',
+      credentials: 'include',
+    })
       .then((res) => {
         if (res.status === 401 && roomCode) {
           router.push(`/entrar/${roomCode}`);
@@ -88,20 +92,27 @@ export default function SalaLivePage() {
         return res.ok ? res.json() : null;
       })
       .then((data) => {
+        if (
+          data?.room?.code &&
+          roomCode &&
+          String(data.room.code).toUpperCase() !== roomCode
+        ) {
+          router.push(`/entrar/${roomCode}`);
+          return null;
+        }
         if (data?.user) {
+          roleRef.current = data.user.role as UserRole;
           setCurrentUser({
             id: data.user.id,
             username: data.user.username,
             role: data.user.role as UserRole,
           });
+          return data.user as { id: string; username: string; role: UserRole };
         }
+        return null;
       })
-      .catch(() => {});
+      .catch(() => null);
   }, [roomCode, router]);
-
-  useEffect(() => {
-    fetchAuthMe();
-  }, [fetchAuthMe]);
 
   // Papel efetivo em tempo real cruzando a sessão com a lista atual de membros da câmara
   const effectiveRole: UserRole = useMemo(() => {
@@ -110,6 +121,8 @@ export default function SalaLivePage() {
     return (member?.role as UserRole) || currentUser.role || 'player';
   }, [currentUser, roomMembers]);
 
+  roleRef.current = effectiveRole;
+
   const isAdmin = effectiveRole === 'admin';
   const isModerator = effectiveRole === 'moderator';
   const canModerate = isAdmin || isModerator;
@@ -117,7 +130,10 @@ export default function SalaLivePage() {
   // Busca lista de participantes da câmara
   const fetchMembers = useCallback(() => {
     if (!roomCode) return Promise.resolve();
-    return fetch(`/api/rooms/${roomCode}/users`)
+    return fetch(`/api/rooms/${roomCode}/users`, {
+      cache: 'no-store',
+      credentials: 'include',
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.users) {
@@ -128,28 +144,46 @@ export default function SalaLivePage() {
   }, [roomCode]);
 
   // Busca submissões pendentes para moderadores e administradores
-  const fetchPendingSubmissions = useCallback(() => {
-    if (!roomCode || !canModerate) return Promise.resolve();
-    return fetch(`/api/rooms/${roomCode}/submissions/pending`)
-      .then((res) => {
-        if (res.status === 410 || res.status === 404) {
-          setIsRoomClosed(true);
-          return null;
-        }
-        return res.ok ? res.json() : null;
+  const fetchPendingSubmissions = useCallback(
+    (overrideRole?: UserRole) => {
+      const activeRole = overrideRole ?? roleRef.current;
+      if (!roomCode || (activeRole !== 'admin' && activeRole !== 'moderator')) {
+        return Promise.resolve();
+      }
+      return fetch(`/api/rooms/${roomCode}/submissions/pending`, {
+        cache: 'no-store',
+        credentials: 'include',
       })
-      .then((data) => {
-        if (data?.submissions) {
-          setPendingSubmissions(data.submissions);
-        }
-      })
-      .catch(() => {});
-  }, [roomCode, canModerate]);
+        .then((res) => {
+          if (res.status === 410 || res.status === 404) {
+            setIsRoomClosed(true);
+            return null;
+          }
+          return res.ok ? res.json() : null;
+        })
+        .then((data) => {
+          if (data?.submissions) {
+            setPendingSubmissions(data.submissions);
+          }
+        })
+        .catch(() => {});
+    },
+    [roomCode],
+  );
+
+  useEffect(() => {
+    if (canModerate) {
+      fetchPendingSubmissions(effectiveRole);
+    }
+  }, [canModerate, effectiveRole, fetchPendingSubmissions]);
 
   // Busca seções da sala
   const refreshSections = useCallback(() => {
     if (!roomCode) return Promise.resolve();
-    return fetch(`/api/rooms/${roomCode}/sections`)
+    return fetch(`/api/rooms/${roomCode}/sections`, {
+      cache: 'no-store',
+      credentials: 'include',
+    })
       .then((res) => {
         if (res.status === 410 || res.status === 404) {
           setIsRoomClosed(true);
@@ -171,7 +205,10 @@ export default function SalaLivePage() {
   // Busca desafios e status da câmara
   const refreshChallenges = useCallback(() => {
     if (!roomCode) return Promise.resolve();
-    return fetch(`/api/rooms/${roomCode}/challenges`)
+    return fetch(`/api/rooms/${roomCode}/challenges`, {
+      cache: 'no-store',
+      credentials: 'include',
+    })
       .then((res) => {
         if (res.status === 410 || res.status === 404) {
           setIsRoomClosed(true);
@@ -190,15 +227,24 @@ export default function SalaLivePage() {
   }, [roomCode]);
 
   // Recarregamento geral de todos os dados da sala
-  const refreshAllState = useCallback(() => {
-    return Promise.all([
+  const refreshAllState = useCallback(async () => {
+    const [me] = await Promise.all([
       fetchAuthMe(),
       refreshSections(),
       refreshChallenges(),
       fetchMembers(),
-      fetchPendingSubmissions(),
     ]);
-  }, [fetchAuthMe, refreshSections, refreshChallenges, fetchMembers, fetchPendingSubmissions]);
+    const resolvedRole = (me?.role as UserRole | undefined) ?? roleRef.current;
+    if (resolvedRole === 'admin' || resolvedRole === 'moderator') {
+      await fetchPendingSubmissions(resolvedRole);
+    }
+  }, [
+    fetchAuthMe,
+    refreshSections,
+    refreshChallenges,
+    fetchMembers,
+    fetchPendingSubmissions,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -220,6 +266,7 @@ export default function SalaLivePage() {
     fetchAuthMe: () => {},
     closeRoom: () => {},
     catchUp: () => {},
+    applySnapshot: () => {},
   });
   actionsRef.current = {
     refreshSections,
@@ -232,6 +279,44 @@ export default function SalaLivePage() {
       if (reason) setClosureReason(reason);
     },
     catchUp: () => refreshAllState(),
+    applySnapshot: (snapshot: RoomSnapshotPayload) => {
+      if (snapshot?.user) {
+        roleRef.current = snapshot.user.role;
+        setCurrentUser({
+          id: snapshot.user.id,
+          username: snapshot.user.username,
+          role: snapshot.user.role,
+        });
+      }
+      if (Array.isArray(snapshot?.users)) {
+        setRoomMembers(snapshot.users as RoomMember[]);
+      }
+      if (Array.isArray(snapshot?.sections)) {
+        setSections(snapshot.sections as Section[]);
+      }
+      if (Array.isArray(snapshot?.challenges)) {
+        setChallenges(snapshot.challenges as ChallengeWithDetails[]);
+      }
+      if (
+        snapshot?.userStatus &&
+        typeof snapshot.userStatus === 'object' &&
+        !Array.isArray(snapshot.userStatus)
+      ) {
+        setUserStatus(snapshot.userStatus as UserChallengeStatus);
+      }
+      if (Array.isArray(snapshot?.myApprovedSubmissions)) {
+        setMyApprovedSubmissions(
+          snapshot.myApprovedSubmissions as ApprovedSubmissionReward[],
+        );
+      }
+      if (Array.isArray(snapshot?.pendingSubmissions)) {
+        setPendingSubmissions(
+          snapshot.pendingSubmissions as PendingSubmission[],
+        );
+      }
+      initialSnapshot.current = true;
+      setSnapshotReady(true);
+    },
   };
 
   const { status, error, presenceList } = useRoomEvents(roomCode, {
