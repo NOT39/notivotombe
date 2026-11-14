@@ -86,7 +86,7 @@ MAX_VIDEO_MB=100
 
 ### Passo 4: Configuração de Domínio, Rede Predefinida e SSL no Coolify
 1. Nas configurações da aplicação Docker Compose no Coolify, mantenha **"Connect To Predefined Network"** habilitado (necessário para anexar `web` e `backend` à rede `coolify` referenciada por `traefik.docker.network`).
-2. Defina `DOMAIN=seu-dominio.com` nas **Environment Variables** e deixe o campo **Domains** da UI do serviço `web` vazio para não gerar routers concorrentes (`http-0-*` / `https-0-*`) sobre as labels do `docker-compose.yml` (o `SERVICE_FQDN_WEB` segue suportado como fallback caso utilize o campo da UI).
+2. Defina obrigatoriamente `DOMAIN` nas **Environment Variables** da aplicação no Coolify (ex.: `DOMAIN=app.seu-dominio.com` no ambiente de Produção e `DOMAIN=staging.seu-dominio.com` no ambiente de Staging) e deixe o campo **Domains** da UI do serviço `web` vazio para não gerar routers concorrentes (`http-0-*` / `https-0-*`) sobre as labels do `docker-compose.yml`. O Docker Compose não suporta expansão aninhada (`${A:-${B}}`), portanto `DOMAIN` é a fonte única da regra `Host(...)` no Traefik.
 3. O Coolify integrará automaticamente as labels Traefik para emissão e renovação automática de certificados SSL gratuitos via Let's Encrypt.
 4. Como as labels de Traefik já estão declaradas no `docker-compose.yml`:
    - Todas as requisições para `https://tombe.seu-dominio.com/api/*` serão encaminhadas de forma transparente para o `backend`.
@@ -128,7 +128,7 @@ Para confirmar a saúde da implantação:
 ### Erro `504 Gateway Timeout` no Primeiro Deploy
 Quando o container `web` já está `Ready` na porta `3000`, mas o Traefik retorna `504 Gateway Timeout`:
 1. Confirme que **"Connect To Predefined Network"** está habilitado na aplicação Compose (anexa `web` e `backend` à rede `coolify` usada por `traefik.docker.network=${COOLIFY_NETWORK:-coolify}`).
-2. Defina `DOMAIN=seu-dominio.com` nas **Environment Variables** e deixe o campo **Domains** da UI do serviço `web` vazio para evitar routers concorrentes (`http-0-*` / `https-0-*`).
+2. Confirme que `DOMAIN` está definido obrigatoriamente nas **Environment Variables** (ex.: `DOMAIN=app.seu-dominio.com` em Produção ou `DOMAIN=staging.seu-dominio.com` em Staging), já que o Docker Compose não suporta expansão aninhada `${A:-${B}}`, e deixe o campo **Domains** da UI do serviço `web` vazio para evitar routers concorrentes (`http-0-*` / `https-0-*`).
 3. Caso exista resquício de deploy anterior no proxy, execute **Reload / Restart Proxy** no painel do Coolify antes do deploy.
 4. Mantenha `NODE_ENV=production` como **Runtime only** e verifique `PORT_WEB`/`PORT_BACKEND` caso existam múltiplos ambientes na mesma VPS.
 

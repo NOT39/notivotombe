@@ -160,8 +160,12 @@ async function runInfraTests() {
     'Routers HTTP devem redirecionar permanentemente para HTTPS via redirectscheme',
   );
   assert.ok(
-    composeContent.includes('Host(`${DOMAIN:-${SERVICE_FQDN_WEB:-localhost}}`)'),
-    'Regras Host do Traefik devem suportar DOMAIN com fallback para SERVICE_FQDN_WEB e localhost',
+    composeContent.includes('Host(`${DOMAIN:-localhost}`)'),
+    'Regras Host do Traefik devem usar Host(`${DOMAIN:-localhost}`)',
+  );
+  assert.ok(
+    !composeContent.includes('${DOMAIN:-${'),
+    'docker-compose.yml não deve conter expansão aninhada de variáveis (${DOMAIN:-${...}})',
   );
 
   const securityHeaderDirectives = [
