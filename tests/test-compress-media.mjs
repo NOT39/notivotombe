@@ -4,9 +4,14 @@
  */
 import * as assert from 'node:assert';
 import {
+  DEFAULT_FALLBACK_DURATION_SECONDS,
+  DEFAULT_VIDEO_MAX_FPS,
   DEFAULT_VIDEO_MAX_SIDE,
+  MAX_VIDEO_BITRATE,
+  MIN_VIDEO_BITRATE,
   compressToLimit,
   computeScaledDimensions,
+  computeTargetVideoBitrate,
   shouldBypassPhotoCompression,
   shouldBypassVideoCompression,
 } from '../apps/web/lib/compress-media.mjs';
@@ -180,6 +185,20 @@ async function testNativeBypassAndScalingHelpers() {
       { size: 1024, type: 'video/quicktime', name: 'clip.mov' },
       videoLimit,
     ),
+    true,
+  );
+  assert.strictEqual(
+    shouldBypassVideoCompression(
+      { size: 1024, type: '', name: 'iphone_video.mov' },
+      videoLimit,
+    ),
+    true,
+  );
+  assert.strictEqual(
+    shouldBypassVideoCompression(
+      { size: 1024, type: 'video/x-msvideo', name: 'video.avi' },
+      videoLimit,
+    ),
     false,
   );
 
@@ -206,6 +225,34 @@ async function testNativeBypassAndScalingHelpers() {
   console.log('[Test COMPRESS] ✅ bypass e dimensões validados');
 }
 
+async function testTargetVideoBitrateAndFps() {
+  console.log('[Test COMPRESS] 6. Bitrate alvo em passe único e FPS...');
+  assert.strictEqual(DEFAULT_VIDEO_MAX_FPS, 24);
+
+  const limit50Mb = 50 * 1024 * 1024;
+  const expected60s = Math.floor((limit50Mb * 8 * 0.85) / 60);
+  assert.strictEqual(computeTargetVideoBitrate(limit50Mb, 60), expected60s);
+
+  // Fallback de duração inválida usa DEFAULT_FALLBACK_DURATION_SECONDS (60s)
+  const expectedFallback = Math.floor(
+    (limit50Mb * 8 * 0.85) / DEFAULT_FALLBACK_DURATION_SECONDS,
+  );
+  assert.strictEqual(computeTargetVideoBitrate(limit50Mb, null), expectedFallback);
+  assert.strictEqual(computeTargetVideoBitrate(limit50Mb, 0), expectedFallback);
+  assert.strictEqual(computeTargetVideoBitrate(limit50Mb, -5), expectedFallback);
+
+  // Limites mínimo e máximo
+  assert.strictEqual(
+    computeTargetVideoBitrate(100_000, 120),
+    MIN_VIDEO_BITRATE,
+  );
+  assert.strictEqual(
+    computeTargetVideoBitrate(500 * 1024 * 1024, 2),
+    MAX_VIDEO_BITRATE,
+  );
+  console.log('[Test COMPRESS] ✅ bitrate alvo e FPS validados');
+}
+
 async function run() {
   console.log('[Test COMPRESS] Iniciando testes de orquestração da compressão...');
   await testFirstPassAlwaysRuns();
@@ -213,6 +260,7 @@ async function run() {
   await testNeverFits();
   await testEncoderFailure();
   await testNativeBypassAndScalingHelpers();
+  await testTargetVideoBitrateAndFps();
   console.log('✅ TESTES DE COMPRESSÃO CONCLUÍDOS COM 100% DE SUCESSO!');
 }
 

@@ -44,7 +44,15 @@ const DEFAULT_LIMITS: MediaLimitPayload = {
 };
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm'];
+const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+
+function isAllowedVideoFile(file: File): boolean {
+  const mime = typeof file.type === 'string' ? file.type.trim().toLowerCase() : '';
+  return (
+    ALLOWED_VIDEO_TYPES.includes(mime) ||
+    (mime === '' && /\.(mp4|webm|mov)$/i.test(file.name))
+  );
+}
 
 export function ProofSubmissionModal({
   isOpen,
@@ -144,11 +152,11 @@ export function ProofSubmissionModal({
 
     const file = files[0];
     const isImage = ALLOWED_IMAGE_TYPES.includes(file.type);
-    const isVideo = ALLOWED_VIDEO_TYPES.includes(file.type);
+    const isVideo = isAllowedVideoFile(file);
 
     if (!isImage && !isVideo) {
       setErrorMessage(
-        'Formato não permitido. Selecione imagem (JPEG, PNG, WebP) ou vídeo (MP4, WebM).',
+        'Formato não permitido. Selecione imagem (JPEG, PNG, WebP) ou vídeo (MP4, WebM, MOV).',
       );
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
@@ -310,7 +318,7 @@ export function ProofSubmissionModal({
     }
   };
 
-  const isVideoFile = selectedFile && ALLOWED_VIDEO_TYPES.includes(selectedFile.type);
+  const isVideoFile = selectedFile ? isAllowedVideoFile(selectedFile) : false;
 
   return (
     <div
@@ -450,7 +458,7 @@ export function ProofSubmissionModal({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,.mov"
                 onChange={handleFileChange}
                 disabled={isSubmitting || isCompressing || !limitsReady}
                 className="hidden"
@@ -477,7 +485,7 @@ export function ProofSubmissionModal({
                       Toque para selecionar ou capturar mídia
                     </span>
                     <span className="text-[11px] text-bone-muted/70 block font-mono">
-                      Foto (JPEG, PNG, WebP até {limits.photoMb}MB) ou Vídeo (MP4, WebM até {limits.videoMb}MB)
+                      Foto (JPEG, PNG, WebP até {limits.photoMb}MB) ou Vídeo (MP4, WebM, MOV até {limits.videoMb}MB)
                     </span>
                   </div>
                 </label>

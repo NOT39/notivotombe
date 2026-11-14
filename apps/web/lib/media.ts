@@ -13,6 +13,7 @@ export const ALLOWED_IMAGE_MIMES = [
 export const ALLOWED_VIDEO_MIMES = [
   'video/mp4',
   'video/webm',
+  'video/quicktime',
 ] as const;
 
 export const ALLOWED_MIMES = [

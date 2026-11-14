@@ -7,32 +7,25 @@ import {
   Mp4OutputFormat,
   Output,
   Quality,
-  type QualityLevel,
   WebMOutputFormat,
 } from 'mediabunny';
 import {
   compressToLimit,
   computeScaledDimensions,
+  computeTargetVideoBitrate,
+  DEFAULT_VIDEO_MAX_FPS,
   DEFAULT_VIDEO_MAX_SIDE,
   shouldBypassVideoCompression,
 } from './compress-media.mjs';
 import type { CompressResult } from './compress-photo';
-
-const VIDEO_PASSES: Array<{
-  maxSide: number;
-  quality: QualityLevel;
-  frameRate: number;
-}> = [
-  { maxSide: DEFAULT_VIDEO_MAX_SIDE, quality: 'medium', frameRate: 30 },
-  { maxSide: DEFAULT_VIDEO_MAX_SIDE, quality: 'low', frameRate: 30 },
-  { maxSide: 1280, quality: 'very-low', frameRate: 24 },
-];
 
 type OutputTargetSpec = {
   kind: 'mp4' | 'webm';
   mime: 'video/mp4' | 'video/webm';
   extension: '.mp4' | '.webm';
 };
+
+type HardwareAccelerationMode = 'prefer-hardware' | 'no-preference';
 
 function isWebmFile(file: File): boolean {
   const mime = typeof file.type === 'string' ? file.type.trim().toLowerCase() : '';
@@ -49,12 +42,41 @@ function createFormat(kind: 'mp4' | 'webm') {
   return kind === 'webm' ? new WebMOutputFormat() : new Mp4OutputFormat();
 }
 
-async function tryTranscodeWithFormat(
+async function resolveInputDurationSeconds(input: Input): Promise<number | null> {
+  try {
+    const metadataDuration = await input.getDurationFromMetadata();
+    if (
+      typeof metadataDuration === 'number' &&
+      Number.isFinite(metadataDuration) &&
+      metadataDuration > 0
+    ) {
+      return metadataDuration;
+    }
+  } catch {
+    // Fallback para cálculo completo da duração abaixo
+  }
+
+  try {
+    const computedDuration = await input.computeDuration();
+    if (
+      typeof computedDuration === 'number' &&
+      Number.isFinite(computedDuration) &&
+      computedDuration > 0
+    ) {
+      return computedDuration;
+    }
+  } catch {
+    // Fallback para duração padrão em computeTargetVideoBitrate
+  }
+
+  return null;
+}
+
+async function tryTranscodeWithFormatAndHardware(
   file: File,
   spec: OutputTargetSpec,
-  maxSide: number,
-  quality: QualityLevel,
-  frameRate: number,
+  limitBytes: number,
+  hardwareAcceleration: HardwareAccelerationMode,
   onProgress?: (percent: number) => void,
 ): Promise<File | null> {
   const input = new Input({
@@ -63,6 +85,8 @@ async function tryTranscodeWithFormat(
   });
 
   try {
+    const duration = await resolveInputDurationSeconds(input);
+    const targetBitrate = computeTargetVideoBitrate(limitBytes, duration);
     const target = new BufferTarget();
     const output = new Output({
       format: createFormat(spec.kind),
@@ -78,23 +102,20 @@ async function tryTranscodeWithFormat(
         const { width, height } = computeScaledDimensions(
           srcW,
           srcH,
-          maxSide,
+          DEFAULT_VIDEO_MAX_SIDE,
           true,
         );
         return {
           width,
           height,
           fit: 'contain',
-          frameRate,
-          quality: new Quality(quality),
-          hardwareAcceleration: 'no-preference',
+          frameRate: DEFAULT_VIDEO_MAX_FPS,
+          quality: new Quality({ bitrate: targetBitrate }),
+          hardwareAcceleration,
           forceTranscode: true,
         };
       },
-      audio: {
-        quality: new Quality('medium'),
-        forceTranscode: true,
-      },
+      audio: {},
       showWarnings: false,
     });
 
@@ -126,11 +147,9 @@ async function tryTranscodeWithFormat(
   }
 }
 
-async function transcodePass(
+async function transcodeSinglePass(
   file: File,
-  maxSide: number,
-  quality: QualityLevel,
-  frameRate: number,
+  limitBytes: number,
   onProgress?: (percent: number) => void,
 ): Promise<File> {
   const mp4Spec: OutputTargetSpec = {
@@ -144,18 +163,27 @@ async function transcodePass(
     extension: '.webm',
   };
   const specs = isWebmFile(file) ? [webmSpec, mp4Spec] : [mp4Spec, webmSpec];
+  const hwModes: HardwareAccelerationMode[] = [
+    'prefer-hardware',
+    'no-preference',
+  ];
 
   for (const spec of specs) {
-    const encoded = await tryTranscodeWithFormat(
-      file,
-      spec,
-      maxSide,
-      quality,
-      frameRate,
-      onProgress,
-    );
-    if (encoded) {
-      return encoded;
+    for (const hwMode of hwModes) {
+      try {
+        const encoded = await tryTranscodeWithFormatAndHardware(
+          file,
+          spec,
+          limitBytes,
+          hwMode,
+          onProgress,
+        );
+        if (encoded) {
+          return encoded;
+        }
+      } catch {
+        // Tenta o próximo modo de aceleração ou container
+      }
     }
   }
 
@@ -172,11 +200,8 @@ export async function compressVideo(
     return { ok: true, file };
   }
 
-  const passes = VIDEO_PASSES.map(
-    ({ maxSide, quality, frameRate }) =>
-      () =>
-        transcodePass(file, maxSide, quality, frameRate, onProgress),
-  );
-
-  return (await compressToLimit({ passes, limitBytes })) as CompressResult;
+  return (await compressToLimit({
+    passes: [() => transcodeSinglePass(file, limitBytes, onProgress)],
+    limitBytes,
+  })) as CompressResult;
 }
