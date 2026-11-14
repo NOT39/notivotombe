@@ -26,8 +26,6 @@ services:
       db:
         condition: service_healthy
     environment:
-      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-notivotombe}
-      DOMAIN: ${DOMAIN:-localhost}
       DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-notivotombe}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-notivotombe}}
       AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
       MEDIA_DIR: ${MEDIA_DIR:-/data/media}
@@ -57,11 +55,14 @@ services:
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-http.entrypoints=http"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-http.priority=100"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-http.middlewares=${COMPOSE_PROJECT_NAME:-notivotombe}-redirect-https"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-http.service=${COMPOSE_PROJECT_NAME:-notivotombe}-backend"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.rule=Host(`${DOMAIN:-localhost}`) && PathPrefix(`/api`)"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.entrypoints=https"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.tls=true"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.tls.certresolver=letsencrypt"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.priority=100"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.service=${COMPOSE_PROJECT_NAME:-notivotombe}-backend"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.loadbalancer.server.port=3001"
       - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-headers.headers.customresponseheaders.Server="
       - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-headers.headers.customresponseheaders.X-Content-Type-Options=nosniff"
       - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-headers.headers.customresponseheaders.X-Frame-Options=DENY"
@@ -81,8 +82,6 @@ services:
       backend:
         condition: service_healthy
     environment:
-      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-notivotombe}
-      DOMAIN: ${DOMAIN:-localhost}
       DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-notivotombe}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-notivotombe}}
       INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:3001}
       BACKEND_URL: ${BACKEND_URL:-http://backend:3001}
@@ -113,11 +112,14 @@ services:
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web-http.entrypoints=http"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web-http.priority=10"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web-http.middlewares=${COMPOSE_PROJECT_NAME:-notivotombe}-redirect-https"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web-http.service=${COMPOSE_PROJECT_NAME:-notivotombe}-web"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.rule=Host(`${DOMAIN:-localhost}`)"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.entrypoints=https"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.tls=true"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.tls.certresolver=letsencrypt"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.priority=10"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.service=${COMPOSE_PROJECT_NAME:-notivotombe}-web"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME:-notivotombe}-web.loadbalancer.server.port=3000"
       - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-redirect-https.redirectscheme.scheme=https"
       - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-redirect-https.redirectscheme.permanent=true"
       - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-web-headers.headers.customresponseheaders.Server="
