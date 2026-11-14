@@ -167,6 +167,26 @@ async function runInfraTests() {
     !composeContent.includes('${DOMAIN:-${'),
     'docker-compose.yml não deve conter expansão aninhada de variáveis (${DOMAIN:-${...}})',
   );
+  assert.ok(
+    !composeContent.includes('traefik.http.services.'),
+    'docker-compose.yml não deve declarar traefik.http.services.* explícitos para evitar colisão de LoadBalancer entre ambientes',
+  );
+  assert.ok(
+    !composeContent.includes('.service='),
+    'docker-compose.yml não deve fixar .service= nos routers Traefik',
+  );
+  assert.ok(
+    composeContent.includes('"3001"') && composeContent.includes('"3000"'),
+    'docker-compose.yml deve expor as portas "3001" (backend) e "3000" (web) para auto-descoberta isolada pelo Traefik',
+  );
+  assert.ok(
+    composeContent.includes('COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-notivotombe}'),
+    'docker-compose.yml deve declarar COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-notivotombe} para detecção pelo Coolify',
+  );
+  assert.ok(
+    composeContent.includes('DOMAIN: ${DOMAIN:-localhost}'),
+    'docker-compose.yml deve declarar DOMAIN: ${DOMAIN:-localhost} no environment dos serviços',
+  );
 
   const securityHeaderDirectives = [
     'Server=',
@@ -238,6 +258,10 @@ async function runInfraTests() {
     '.env.example deve documentar COOLIFY_NETWORK',
   );
   assert.ok(
+    envExample.includes('COMPOSE_PROJECT_NAME='),
+    '.env.example deve documentar COMPOSE_PROJECT_NAME para isolamento entre Produção e Staging',
+  );
+  assert.ok(
     !envExample.includes('PURGE_CRON_INTERVAL'),
     'A variável descontinuada PURGE_CRON_INTERVAL não deve mais aparecer no .env.example',
   );
@@ -270,6 +294,11 @@ async function runInfraTests() {
   assert.ok(
     coolifyMd.includes('504 Gateway Timeout'),
     'COOLIFY.md deve documentar o troubleshooting de 504 Gateway Timeout',
+  );
+  assert.ok(
+    coolifyMd.includes('COMPOSE_PROJECT_NAME') &&
+      coolifyMd.includes('Escape special characters in labels?'),
+    'COOLIFY.md deve documentar COMPOSE_PROJECT_NAME e a opção Escape special characters in labels? para isolamento multi-ambiente',
   );
   assert.ok(
     coolifyMd.includes('PURGE_INTERVAL_MINUTES'),
