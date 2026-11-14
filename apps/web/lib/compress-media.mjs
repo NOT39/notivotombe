@@ -1,9 +1,32 @@
 export const DEFAULT_VIDEO_MAX_SIDE = 1920;
+export const DEFAULT_VIDEO_MAX_FPS = 24;
+export const MIN_VIDEO_BITRATE = 150_000;
+export const MAX_VIDEO_BITRATE = 25_000_000;
+export const DEFAULT_FALLBACK_DURATION_SECONDS = 60;
 
 const PHOTO_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const PHOTO_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
-const VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/webm']);
-const VIDEO_EXTENSIONS = ['.mp4', '.webm'];
+const VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
+const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov'];
+
+/**
+ * Calcula o bitrate alvo em bps para passe único:
+ * targetBitrate = (limitBytes * 8 * 0.85) / duration
+ */
+export function computeTargetVideoBitrate(limitBytes, durationSeconds) {
+  const safeLimit =
+    typeof limitBytes === 'number' && Number.isFinite(limitBytes) && limitBytes > 0
+      ? limitBytes
+      : 50 * 1024 * 1024;
+  const safeDuration =
+    typeof durationSeconds === 'number' &&
+    Number.isFinite(durationSeconds) &&
+    durationSeconds > 0
+      ? durationSeconds
+      : DEFAULT_FALLBACK_DURATION_SECONDS;
+  const raw = Math.floor((safeLimit * 8 * 0.85) / safeDuration);
+  return Math.max(MIN_VIDEO_BITRATE, Math.min(MAX_VIDEO_BITRATE, raw));
+}
 
 function hasValidSizeAndLimit(file, limitBytes) {
   if (!file || typeof file.size !== 'number' || !Number.isFinite(file.size) || file.size <= 0) {

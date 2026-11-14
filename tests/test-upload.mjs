@@ -42,6 +42,14 @@ const VALID_WEBM_BUFFER = Buffer.from([
   0x77, 0x65, 0x62, 0x6d, 0x42, 0x87, 0x81, 0x02, 0x42, 0x85, 0x81, 0x02,
 ]);
 
+// Cabeçalho canônico de container QuickTime (.mov)
+const VALID_MOV_BUFFER = Buffer.from([
+  0x00, 0x00, 0x00, 0x14, 0x66, 0x74, 0x79, 0x70,
+  0x71, 0x74, 0x20, 0x20, 0x00, 0x00, 0x02, 0x00,
+  0x71, 0x74, 0x20, 0x20, 0x00, 0x00, 0x00, 0x08,
+  0x6d, 0x64, 0x61, 0x74,
+]);
+
 async function runUploadTests() {
   console.log('[Test BE-07] Iniciando testes de upload e streaming seguro de mídias...');
   const pool = new pg.Pool({ connectionString: databaseUrl });
@@ -83,6 +91,11 @@ async function runUploadTests() {
     assert.ok(detectedWebm, 'Deveria detectar vídeo WebM válido');
     assert.strictEqual(detectedWebm.mime, 'video/webm');
     assert.strictEqual(detectedWebm.ext, 'webm');
+
+    const detectedMov = await fileTypeFromBuffer(VALID_MOV_BUFFER);
+    assert.ok(detectedMov, 'Deveria detectar vídeo QuickTime (.mov) válido');
+    assert.strictEqual(detectedMov.mime, 'video/quicktime');
+    assert.strictEqual(detectedMov.ext, 'mov');
 
     // 3. Teste de Rejeição de Extensão Forjada
     console.log('[Test BE-07] 2. Validando rejeição de arquivos forjados (fake .png)...');
