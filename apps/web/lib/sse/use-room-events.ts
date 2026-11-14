@@ -66,6 +66,21 @@ export function useRoomEvents(
         return;
       }
       if (!parsed || typeof parsed.type !== 'string') return;
+      if (parsed.type === 'room:snapshot') {
+        snapshotReadyRef.current = true;
+        dispatch(parsed);
+        if (!bufferingRef.current && bufferRef.current.length > 0) {
+          const pending = bufferRef.current.splice(0);
+          for (const event of pending) {
+            dispatch(event);
+          }
+        }
+        return;
+      }
+      if (parsed.type === 'room:presence') {
+        dispatch(parsed);
+        return;
+      }
       if (!snapshotReadyRef.current || bufferingRef.current) {
         bufferRef.current.push(parsed);
         return;

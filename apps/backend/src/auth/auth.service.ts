@@ -11,10 +11,16 @@ import { SignJWT } from 'jose';
 import { DatabaseService } from '../database/database.service';
 import { SessionPayload, UserRole } from '../common/types';
 import { decodeSessionToken, getAuthSecretKey } from '../common/session-token';
+import { RoomEventBus } from '../sse/room-event.bus';
+import { SseConnectionRegistry } from '../sse/sse-connection.registry';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly events: RoomEventBus,
+    private readonly registry: SseConnectionRegistry,
+  ) {}
 
   async hashPassword(plainText: string): Promise<string> {
     return argon2.hash(plainText, {
@@ -270,6 +276,23 @@ export class AuthService {
       }
 
       await client.query('COMMIT');
+
+      this.registry.updateRole(room.id, user.id, user.role);
+      this.events.publish('player:joined', room.id, {
+        userId: user.id,
+        username: user.username,
+        role: user.role,
+      });
+      if (
+        existingUserRes.rows.length > 0 &&
+        existingUserRes.rows[0].role !== user.role
+      ) {
+        this.events.publish(
+          'room:presence',
+          room.id,
+          this.registry.listPresence(room.id),
+        );
+      }
 
       const token = await this.signSessionToken({
         userId: user.id,

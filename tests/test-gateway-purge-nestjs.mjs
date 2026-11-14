@@ -380,6 +380,20 @@ async function runGatewayPurgeNestJSTests() {
     assert.ok(String(streamA1.header('keep-alive')).includes('timeout=60'));
     assert.strictEqual(streamA1.header('x-accel-buffering'), 'no');
 
+    const snapshotA1 = await streamA1.waitFor(
+      (event) => event.type === 'room:snapshot',
+    );
+    assert.strictEqual(snapshotA1.payload?.user?.username, 'IniciadoA1');
+    assert.ok(Array.isArray(snapshotA1.payload?.users));
+    assert.ok(Array.isArray(snapshotA1.payload?.sections));
+    assert.ok(Array.isArray(snapshotA1.payload?.challenges));
+    assert.strictEqual(typeof snapshotA1.payload?.userStatus, 'object');
+    assert.ok(snapshotA1.payload?.userStatus !== null);
+    assert.ok('hasPendingSubmission' in snapshotA1.payload.userStatus);
+    assert.ok(Array.isArray(snapshotA1.payload?.myApprovedSubmissions));
+    assert.ok(Array.isArray(snapshotA1.payload?.pendingSubmissions));
+    assert.ok(Array.isArray(snapshotA1.payload?.presence));
+
     const presenceA1 = await streamA1.waitFor(
       (event) => event.type === 'room:presence',
     );
@@ -395,9 +409,36 @@ async function runGatewayPurgeNestJSTests() {
     );
     assert.strictEqual(joined.payload.username, 'IniciadoA2');
     assert.strictEqual(await streamA2.whenReady(), 200);
+    const snapshotA2 = await streamA2.waitFor(
+      (event) => event.type === 'room:snapshot',
+    );
+    assert.strictEqual(snapshotA2.payload?.user?.username, 'IniciadoA2');
+    assert.ok(Array.isArray(snapshotA2.payload?.users));
+    assert.ok(Array.isArray(snapshotA2.payload?.sections));
+    assert.ok(Array.isArray(snapshotA2.payload?.challenges));
+    assert.strictEqual(typeof snapshotA2.payload?.userStatus, 'object');
+    assert.ok(snapshotA2.payload?.userStatus !== null);
+    assert.ok('hasPendingSubmission' in snapshotA2.payload.userStatus);
+    assert.ok(Array.isArray(snapshotA2.payload?.myApprovedSubmissions));
+    assert.ok(Array.isArray(snapshotA2.payload?.pendingSubmissions));
+    assert.ok(Array.isArray(snapshotA2.payload?.presence));
 
     const streamMod = connectSse(roomCodeA, tokenModA);
     streams.push(streamMod);
+    const snapshotMod = await streamMod.waitFor(
+      (event) => event.type === 'room:snapshot',
+    );
+    assert.strictEqual(snapshotMod.payload?.user?.username, 'JuizModeradorA');
+    assert.ok(Array.isArray(snapshotMod.payload?.users));
+    assert.ok(Array.isArray(snapshotMod.payload?.sections));
+    assert.ok(Array.isArray(snapshotMod.payload?.challenges));
+    assert.strictEqual(typeof snapshotMod.payload?.userStatus, 'object');
+    assert.ok(snapshotMod.payload?.userStatus !== null);
+    assert.ok('hasPendingSubmission' in snapshotMod.payload.userStatus);
+    assert.ok(Array.isArray(snapshotMod.payload?.myApprovedSubmissions));
+    assert.ok(Array.isArray(snapshotMod.payload?.pendingSubmissions));
+    assert.ok(Array.isArray(snapshotMod.payload?.presence));
+
     const presenceMod = await streamMod.waitFor(
       (event) =>
         event.type === 'room:presence' &&
@@ -405,6 +446,21 @@ async function runGatewayPurgeNestJSTests() {
         event.payload.length === 3,
     );
     assert.strictEqual(presenceMod.payload.length, 3);
+
+    const lateJoinPromise = streamA1.waitFor(
+      (event) =>
+        event.type === 'player:joined' &&
+        event.payload?.username === 'IniciadoTardio',
+    );
+    const lateJoinRes = await fetch(`${baseUrl}/auth/rooms/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomCode: roomCodeA, username: 'IniciadoTardio' }),
+    });
+    assert.strictEqual(lateJoinRes.status, 200);
+    const lateJoined = await lateJoinPromise;
+    assert.strictEqual(lateJoined.payload.username, 'IniciadoTardio');
+    assert.strictEqual(lateJoined.payload.role, 'player');
 
     const streamB1 = connectSse(roomCodeB, tokenB1);
     streams.push(streamB1);

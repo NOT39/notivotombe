@@ -1,6 +1,7 @@
 import {
   PresenceUser,
   RoomPageActions,
+  RoomSnapshotPayload,
   RoomSseEvent,
 } from './types';
 
@@ -39,6 +40,8 @@ const membersDispatcher: RoomSseDispatcher = {
   receive(_event, actions) {
     actions.fetchMembers();
     actions.fetchAuthMe();
+    actions.refreshChallenges();
+    actions.fetchPendingSubmissions();
   },
 };
 
@@ -69,7 +72,21 @@ const closureDispatcher: RoomSseDispatcher = {
   },
 };
 
+const snapshotDispatcher: RoomSseDispatcher = {
+  types: ['room:snapshot'],
+  receive(event, actions) {
+    if (event.payload && typeof event.payload === 'object') {
+      const snapshot = event.payload as RoomSnapshotPayload;
+      actions.applySnapshot?.(snapshot);
+      if (Array.isArray(snapshot.presence)) {
+        actions.setPresenceList(snapshot.presence);
+      }
+    }
+  },
+};
+
 const DISPATCHERS: RoomSseDispatcher[] = [
+  snapshotDispatcher,
   sectionsDispatcher,
   challengesDispatcher,
   submissionsDispatcher,
