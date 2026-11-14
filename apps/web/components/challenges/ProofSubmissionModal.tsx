@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChallengeWithDetails, ProofType } from '@/types/database';
 import { compressPhoto, type CompressResult } from '@/lib/compress-photo';
-import { compressVideo } from '@/lib/compress-video';
+import { validateVideoFileSize } from '@/lib/compress-media.mjs';
 import {
   X,
   Upload,
@@ -162,18 +162,42 @@ export function ProofSubmissionModal({
       return;
     }
 
+    if (isVideo) {
+      const result = validateVideoFileSize(
+        file,
+        limits.videoBytes,
+        limits.videoMb,
+      );
+      if (!result.ok || !result.file) {
+        if (previewUrl) {
+          URL.revokeObjectURL(previewUrl);
+        }
+        setSelectedFile(null);
+        setPreviewUrl(null);
+        setErrorMessage(
+          result.error ?? 'O vídeo selecionado ultrapassa o tamanho máximo permitido.',
+        );
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
+
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+
+      setSelectedFile(result.file);
+      setPreviewUrl(URL.createObjectURL(result.file));
+      return;
+    }
+
     setIsCompressing(true);
-    setCompressPhase(isImage ? 'Comprimindo foto...' : 'Comprimindo vídeo...');
+    setCompressPhase('Comprimindo foto...');
 
     try {
-      const result = isImage
-        ? await compressPhoto(file, limits.photoBytes)
-        : await compressVideo(file, limits.videoBytes, (percent) => {
-            setCompressPhase(`Comprimindo vídeo (${percent}%)...`);
-          });
+      const result = await compressPhoto(file, limits.photoBytes);
 
       if (!result.ok) {
-        rejectCompression(isImage, result);
+        rejectCompression(true, result);
         if (fileInputRef.current) fileInputRef.current.value = '';
         return;
       }
