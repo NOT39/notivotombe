@@ -1,11 +1,18 @@
-import { compressToLimit } from './compress-media.mjs';
+import {
+  buildFfmpegTranscodeArgs,
+  buildVideoCompressionPasses,
+  compressToLimit,
+  resolveVideoCompressionConfig,
+} from './compress-media.mjs';
 import type { CompressResult } from './compress-photo';
 
-const PASSES = [
-  { maxSide: 1280, crf: 28 },
-  { maxSide: 1280, crf: 32 },
-  { maxSide: 854, crf: 34 },
-];
+type VideoCompressionPass = {
+  maxSide: number;
+  crf: number;
+  preset: string;
+  maxFps: number;
+  audioBitrate: string;
+};
 
 type FfmpegInstance = {
   load: (config: { coreURL: string; wasmURL: string }) => Promise<boolean>;
@@ -53,8 +60,23 @@ function outputName(originalName: string): string {
   return `${base}.mp4`;
 }
 
-function scaleFilter(maxSide: number): string {
-  return `scale='if(gte(iw,ih),min(${maxSide},iw),-2)':'if(gte(iw,ih),-2,min(${maxSide},ih))',scale=trunc(iw/2)*2:trunc(ih/2)*2`;
+function getVideoCompressionEnv(): Record<string, string | undefined> {
+  return {
+    NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL:
+      process.env.NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL,
+    NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET:
+      process.env.NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET,
+    NEXT_PUBLIC_VIDEO_COMPRESSION_CRF:
+      process.env.NEXT_PUBLIC_VIDEO_COMPRESSION_CRF,
+    NEXT_PUBLIC_VIDEO_MAX_SIDE: process.env.NEXT_PUBLIC_VIDEO_MAX_SIDE,
+    NEXT_PUBLIC_VIDEO_MAX_FPS: process.env.NEXT_PUBLIC_VIDEO_MAX_FPS,
+  };
+}
+
+export function preloadVideoCompressor(): Promise<void> {
+  return loadFfmpeg()
+    .then(() => undefined)
+    .catch(() => undefined);
 }
 
 function toBytes(data: Uint8Array | string): Uint8Array {
@@ -68,35 +90,20 @@ async function transcode(
   ffmpeg: FfmpegInstance,
   inputName: string,
   downloadName: string,
-  maxSide: number,
-  crf: number,
+  pass: VideoCompressionPass,
 ): Promise<File> {
-  const output = `output-${maxSide}-${crf}.mp4`;
-  const code = await ffmpeg.exec([
-    '-i',
-    inputName,
-    '-map',
-    '0:v:0',
-    '-map',
-    '0:a:0?',
-    '-vf',
-    scaleFilter(maxSide),
-    '-c:v',
-    'libx264',
-    '-preset',
-    'veryfast',
-    '-crf',
-    String(crf),
-    '-pix_fmt',
-    'yuv420p',
-    '-c:a',
-    'aac',
-    '-b:a',
-    '96k',
-    '-movflags',
-    '+faststart',
-    output,
-  ]);
+  const output = `output-${pass.maxSide}-${pass.crf}-${pass.maxFps}.mp4`;
+  const code = await ffmpeg.exec(
+    buildFfmpegTranscodeArgs({
+      inputName,
+      outputName: output,
+      maxSide: pass.maxSide,
+      crf: pass.crf,
+      preset: pass.preset,
+      maxFps: pass.maxFps,
+      audioBitrate: pass.audioBitrate,
+    }),
+  );
   if (code !== 0) {
     throw new Error('Falha ao comprimir o vídeo.');
   }
@@ -125,13 +132,15 @@ export async function compressVideo(
 
   const inputName = `input${inputExtension(file.name)}`;
   const downloadName = outputName(file.name);
+  const config = resolveVideoCompressionConfig(getVideoCompressionEnv());
+  const compressionPasses = buildVideoCompressionPasses(config);
   progressSink = onProgress ?? null;
 
   try {
     const { fetchFile } = await import('@ffmpeg/util');
     await ffmpeg.writeFile(inputName, await fetchFile(file));
-    const passes = PASSES.map(
-      ({ maxSide, crf }) => () => transcode(ffmpeg, inputName, downloadName, maxSide, crf),
+    const passes = compressionPasses.map(
+      (pass) => () => transcode(ffmpeg, inputName, downloadName, pass),
     );
     return (await compressToLimit({ passes, limitBytes })) as CompressResult;
   } catch {

@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChallengeWithDetails, ProofType } from '@/types/database';
 import { compressPhoto, type CompressResult } from '@/lib/compress-photo';
-import { compressVideo } from '@/lib/compress-video';
+import { compressVideo, preloadVideoCompressor } from '@/lib/compress-video';
 import {
   X,
   Upload,
@@ -74,6 +74,7 @@ export function ProofSubmissionModal({
   useEffect(() => {
     if (!isOpen) return;
 
+    preloadVideoCompressor();
     setProofType('media');
     setSelectedFile(null);
     setPreviewUrl(null);

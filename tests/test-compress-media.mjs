@@ -3,7 +3,15 @@
  * A primeira passagem sempre roda, mesmo quando o original já caberia no teto.
  */
 import * as assert from 'node:assert';
-import { compressToLimit } from '../apps/web/lib/compress-media.mjs';
+import {
+  ALLOWED_VIDEO_PRESETS,
+  VIDEO_COMPRESSION_LEVELS,
+  buildFfmpegTranscodeArgs,
+  buildVideoCompressionPasses,
+  compressToLimit,
+  resolveVideoCompressionConfig,
+  scaleFilter,
+} from '../apps/web/lib/compress-media.mjs';
 
 async function testFirstPassAlwaysRuns() {
   console.log('[Test COMPRESS] 1. Primeira passagem roda mesmo abaixo do teto...');
@@ -99,12 +107,91 @@ async function testEncoderFailure() {
   console.log('[Test COMPRESS] ✅ falha interrompe sem arquivo');
 }
 
+async function testVideoCompressionConfigAndArgs() {
+  console.log('[Test COMPRESS] 5. Config, perfis, passes e args FFmpeg...');
+  const defaultCfg = resolveVideoCompressionConfig({});
+  assert.deepStrictEqual(defaultCfg, VIDEO_COMPRESSION_LEVELS.fast);
+  assert.ok(ALLOWED_VIDEO_PRESETS.includes(defaultCfg.preset));
+
+  const balancedCfg = resolveVideoCompressionConfig({
+    NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL: ' BALANCED ',
+  });
+  assert.deepStrictEqual(balancedCfg, VIDEO_COMPRESSION_LEVELS.balanced);
+
+  const compactCfg = resolveVideoCompressionConfig({
+    NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL: 'compact',
+  });
+  assert.deepStrictEqual(compactCfg, VIDEO_COMPRESSION_LEVELS.compact);
+
+  const overriddenCfg = resolveVideoCompressionConfig({
+    NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL: 'balanced',
+    NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET: 'superfast',
+    NEXT_PUBLIC_VIDEO_COMPRESSION_CRF: '31',
+    NEXT_PUBLIC_VIDEO_MAX_SIDE: '721',
+    NEXT_PUBLIC_VIDEO_MAX_FPS: '30',
+  });
+  assert.deepStrictEqual(overriddenCfg, {
+    level: 'balanced',
+    preset: 'superfast',
+    maxSide: 720,
+    crf: 31,
+    maxFps: 30,
+    audioBitrate: '96k',
+  });
+
+  const invalidFallback = resolveVideoCompressionConfig({
+    NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL: 'invalid-level',
+    NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET: 'veryslow',
+    NEXT_PUBLIC_VIDEO_COMPRESSION_CRF: '99',
+    NEXT_PUBLIC_VIDEO_MAX_SIDE: '100',
+    NEXT_PUBLIC_VIDEO_MAX_FPS: '120',
+  });
+  assert.deepStrictEqual(invalidFallback, VIDEO_COMPRESSION_LEVELS.fast);
+
+  const fastPasses = buildVideoCompressionPasses(defaultCfg);
+  assert.strictEqual(fastPasses.length, 2);
+  assert.strictEqual(fastPasses[0].maxSide, 640);
+  assert.strictEqual(fastPasses[0].crf, 30);
+  assert.strictEqual(fastPasses[1].maxSide, 480);
+  assert.strictEqual(fastPasses[1].crf, 35);
+
+  const singlePass = buildVideoCompressionPasses({
+    ...compactCfg,
+    maxSide: 480,
+    crf: 35,
+  });
+  assert.strictEqual(singlePass.length, 1);
+
+  const filter = scaleFilter(640);
+  assert.ok(filter.includes('flags=fast_bilinear'));
+
+  const args = buildFfmpegTranscodeArgs({
+    inputName: 'input.mp4',
+    outputName: 'output.mp4',
+    maxSide: defaultCfg.maxSide,
+    crf: defaultCfg.crf,
+    preset: defaultCfg.preset,
+    maxFps: defaultCfg.maxFps,
+    audioBitrate: defaultCfg.audioBitrate,
+  });
+  assert.ok(args.includes('-preset'));
+  assert.strictEqual(args[args.indexOf('-preset') + 1], 'ultrafast');
+  assert.ok(args.includes('-tune'));
+  assert.strictEqual(args[args.indexOf('-tune') + 1], 'zerolatency');
+  assert.ok(args.includes('-r'));
+  assert.strictEqual(args[args.indexOf('-r') + 1], '24');
+  assert.ok(args.includes('-vf'));
+  assert.ok(args[args.indexOf('-vf') + 1].includes('flags=fast_bilinear'));
+  console.log('[Test COMPRESS] ✅ config, passes e args FFmpeg validados');
+}
+
 async function run() {
   console.log('[Test COMPRESS] Iniciando testes de orquestração da compressão...');
   await testFirstPassAlwaysRuns();
   await testStopsWhenItFits();
   await testNeverFits();
   await testEncoderFailure();
+  await testVideoCompressionConfigAndArgs();
   console.log('✅ TESTES DE COMPRESSÃO CONCLUÍDOS COM 100% DE SUCESSO!');
 }
 

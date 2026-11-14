@@ -75,6 +75,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL: ${NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL:-fast}
+        NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET: ${NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET:-ultrafast}
+        NEXT_PUBLIC_VIDEO_COMPRESSION_CRF: ${NEXT_PUBLIC_VIDEO_COMPRESSION_CRF:-30}
+        NEXT_PUBLIC_VIDEO_MAX_SIDE: ${NEXT_PUBLIC_VIDEO_MAX_SIDE:-640}
+        NEXT_PUBLIC_VIDEO_MAX_FPS: ${NEXT_PUBLIC_VIDEO_MAX_FPS:-24}
     restart: unless-stopped
     depends_on:
       db:
@@ -90,6 +96,11 @@ services:
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
       NODE_ENV: ${NODE_ENV:-production}
+      NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL: ${NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL:-fast}
+      NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET: ${NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET:-ultrafast}
+      NEXT_PUBLIC_VIDEO_COMPRESSION_CRF: ${NEXT_PUBLIC_VIDEO_COMPRESSION_CRF:-30}
+      NEXT_PUBLIC_VIDEO_MAX_SIDE: ${NEXT_PUBLIC_VIDEO_MAX_SIDE:-640}
+      NEXT_PUBLIC_VIDEO_MAX_FPS: ${NEXT_PUBLIC_VIDEO_MAX_FPS:-24}
     volumes:
       - media:/data/media
     command: ["sh", "-c", "node scripts/migrate.mjs && npm --workspace=apps/web run start"]

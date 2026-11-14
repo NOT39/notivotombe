@@ -80,6 +80,15 @@ PURGE_INTERVAL_MINUTES=15
 # Tetos de upload de foto e vídeo na comprovação, em MB inteiros (1–1024; padrões: 10 e 100)
 MAX_PHOTO_MB=10
 MAX_VIDEO_MB=100
+
+# Compressão rápida de vídeo no navegador (WASM — aplicadas no build do Next.js)
+# Níveis: fast (padrão) | balanced | compact
+NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL=fast
+# Sobrescritas opcionais: preset (ultrafast|superfast|veryfast|faster|fast), CRF (18–45), lado máx (240–1920), FPS (10–60)
+NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET=ultrafast
+NEXT_PUBLIC_VIDEO_COMPRESSION_CRF=30
+NEXT_PUBLIC_VIDEO_MAX_SIDE=640
+NEXT_PUBLIC_VIDEO_MAX_FPS=24
 ```
 
 > **Variável descontinuada:** `PURGE_CRON_INTERVAL` (expressão cron do expurgo) foi substituída por `PURGE_INTERVAL_MINUTES` e é **ignorada** pelo backend. Se ela ainda estiver definida no painel, remova-a e use `PURGE_INTERVAL_MINUTES` com um número inteiro de minutos (1–1440, padrão 15).

@@ -304,6 +304,32 @@ async function runInfraTests() {
     'docker-compose.yml deve repassar MAX_VIDEO_MB ao backend',
   );
 
+  const videoCompressionEnvVars = [
+    'NEXT_PUBLIC_VIDEO_COMPRESSION_LEVEL',
+    'NEXT_PUBLIC_VIDEO_COMPRESSION_PRESET',
+    'NEXT_PUBLIC_VIDEO_COMPRESSION_CRF',
+    'NEXT_PUBLIC_VIDEO_MAX_SIDE',
+    'NEXT_PUBLIC_VIDEO_MAX_FPS',
+  ];
+  for (const envVar of videoCompressionEnvVars) {
+    assert.ok(
+      envExample.includes(`${envVar}=`),
+      `.env.example deve documentar ${envVar}`,
+    );
+    assert.ok(
+      coolifyMd.includes(envVar),
+      `COOLIFY.md deve documentar ${envVar}`,
+    );
+    assert.ok(
+      rootDocker.includes(envVar),
+      `Dockerfile raiz deve declarar ${envVar}`,
+    );
+    assert.ok(
+      composeContent.includes(envVar),
+      `docker-compose.yml deve repassar ${envVar} ao serviço web`,
+    );
+  }
+
   // 9.1 Auditoria de .dockerignore
   console.log('[Test DEVOPS] 9.1. Validando arquivos .dockerignore...');
   const rootDockerignorePath = join(rootDir, '.dockerignore');
