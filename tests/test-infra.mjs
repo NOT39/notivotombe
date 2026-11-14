@@ -313,6 +313,10 @@ async function runInfraTests() {
   const rootDockerignore = readFileSync(rootDockerignorePath, 'utf8');
   assert.ok(rootDockerignore.includes('node_modules'), '.dockerignore raiz deve ignorar node_modules');
   assert.ok(rootDockerignore.includes('.next'), '.dockerignore raiz deve ignorar .next');
+  assert.ok(
+    !existsSync(join(rootDir, 'apps', 'web', 'public', 'ffmpeg')),
+    'apps/web/public/ffmpeg não deve existir (binários WASM do FFmpeg removidos)',
+  );
 
   // 10. Auditoria de Segregação de Testes (REORG-02)
   console.log('[Test REORG-02] 10. Validando segregação entre scripts/ e tests/...');

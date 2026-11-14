@@ -1,110 +1,165 @@
-import { compressToLimit } from './compress-media.mjs';
+import {
+  ALL_FORMATS,
+  BlobSource,
+  BufferTarget,
+  Conversion,
+  Input,
+  Mp4OutputFormat,
+  Output,
+  Quality,
+  type QualityLevel,
+  WebMOutputFormat,
+} from 'mediabunny';
+import {
+  compressToLimit,
+  computeScaledDimensions,
+  DEFAULT_VIDEO_MAX_SIDE,
+  shouldBypassVideoCompression,
+} from './compress-media.mjs';
 import type { CompressResult } from './compress-photo';
 
-const PASSES = [
-  { maxSide: 1280, crf: 28 },
-  { maxSide: 1280, crf: 32 },
-  { maxSide: 854, crf: 34 },
+const VIDEO_PASSES: Array<{
+  maxSide: number;
+  quality: QualityLevel;
+  frameRate: number;
+}> = [
+  { maxSide: DEFAULT_VIDEO_MAX_SIDE, quality: 'medium', frameRate: 30 },
+  { maxSide: DEFAULT_VIDEO_MAX_SIDE, quality: 'low', frameRate: 30 },
+  { maxSide: 1280, quality: 'very-low', frameRate: 24 },
 ];
 
-type FfmpegInstance = {
-  load: (config: { coreURL: string; wasmURL: string }) => Promise<boolean>;
-  writeFile: (name: string, data: Uint8Array) => Promise<boolean>;
-  readFile: (name: string) => Promise<Uint8Array | string>;
-  deleteFile: (name: string) => Promise<boolean>;
-  exec: (args: string[]) => Promise<number>;
-  on: (event: 'progress', handler: (event: { progress?: number }) => void) => void;
+type OutputTargetSpec = {
+  kind: 'mp4' | 'webm';
+  mime: 'video/mp4' | 'video/webm';
+  extension: '.mp4' | '.webm';
 };
 
-let ffmpegPromise: Promise<FfmpegInstance> | null = null;
-let progressSink: ((percent: number) => void) | null = null;
-
-async function loadFfmpeg(): Promise<FfmpegInstance> {
-  if (!ffmpegPromise) {
-    ffmpegPromise = (async () => {
-      const { FFmpeg } = await import('@ffmpeg/ffmpeg');
-      const { toBlobURL } = await import('@ffmpeg/util');
-      const ffmpeg = new FFmpeg() as FfmpegInstance;
-      ffmpeg.on('progress', ({ progress }) => {
-        if (!progressSink) return;
-        const percent = Math.max(0, Math.min(100, Math.round((progress ?? 0) * 100)));
-        progressSink(percent);
-      });
-      const base = '/ffmpeg';
-      await ffmpeg.load({
-        coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
-        wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm'),
-      });
-      return ffmpeg;
-    })().catch((err) => {
-      ffmpegPromise = null;
-      throw err;
-    });
-  }
-  return ffmpegPromise;
+function isWebmFile(file: File): boolean {
+  const mime = typeof file.type === 'string' ? file.type.trim().toLowerCase() : '';
+  const name = typeof file.name === 'string' ? file.name.trim().toLowerCase() : '';
+  return mime === 'video/webm' || name.endsWith('.webm');
 }
 
-function inputExtension(name: string): string {
-  return /\.webm$/i.test(name) ? '.webm' : '.mp4';
-}
-
-function outputName(originalName: string): string {
+function buildOutputName(originalName: string, extension: '.mp4' | '.webm'): string {
   const base = originalName.replace(/\.[^.]+$/, '') || 'video';
-  return `${base}.mp4`;
+  return `${base}${extension}`;
 }
 
-function scaleFilter(maxSide: number): string {
-  return `scale='if(gte(iw,ih),min(${maxSide},iw),-2)':'if(gte(iw,ih),-2,min(${maxSide},ih))',scale=trunc(iw/2)*2:trunc(ih/2)*2`;
+function createFormat(kind: 'mp4' | 'webm') {
+  return kind === 'webm' ? new WebMOutputFormat() : new Mp4OutputFormat();
 }
 
-function toBytes(data: Uint8Array | string): Uint8Array {
-  if (typeof data === 'string') {
-    return new TextEncoder().encode(data);
-  }
-  return new Uint8Array(data);
-}
-
-async function transcode(
-  ffmpeg: FfmpegInstance,
-  inputName: string,
-  downloadName: string,
+async function tryTranscodeWithFormat(
+  file: File,
+  spec: OutputTargetSpec,
   maxSide: number,
-  crf: number,
-): Promise<File> {
-  const output = `output-${maxSide}-${crf}.mp4`;
-  const code = await ffmpeg.exec([
-    '-i',
-    inputName,
-    '-map',
-    '0:v:0',
-    '-map',
-    '0:a:0?',
-    '-vf',
-    scaleFilter(maxSide),
-    '-c:v',
-    'libx264',
-    '-preset',
-    'veryfast',
-    '-crf',
-    String(crf),
-    '-pix_fmt',
-    'yuv420p',
-    '-c:a',
-    'aac',
-    '-b:a',
-    '96k',
-    '-movflags',
-    '+faststart',
-    output,
-  ]);
-  if (code !== 0) {
-    throw new Error('Falha ao comprimir o vídeo.');
+  quality: QualityLevel,
+  frameRate: number,
+  onProgress?: (percent: number) => void,
+): Promise<File | null> {
+  const input = new Input({
+    source: new BlobSource(file),
+    formats: ALL_FORMATS,
+  });
+
+  try {
+    const target = new BufferTarget();
+    const output = new Output({
+      format: createFormat(spec.kind),
+      target,
+    });
+
+    const conversion = await Conversion.init({
+      input,
+      output,
+      video: async (track) => {
+        const srcW = await track.getDisplayWidth();
+        const srcH = await track.getDisplayHeight();
+        const { width, height } = computeScaledDimensions(
+          srcW,
+          srcH,
+          maxSide,
+          true,
+        );
+        return {
+          width,
+          height,
+          fit: 'contain',
+          frameRate,
+          quality: new Quality(quality),
+          hardwareAcceleration: 'no-preference',
+          forceTranscode: true,
+        };
+      },
+      audio: {
+        quality: new Quality('medium'),
+        forceTranscode: true,
+      },
+      showWarnings: false,
+    });
+
+    if (!conversion.isValid) {
+      return null;
+    }
+
+    conversion.onProgress = (progress: number) => {
+      const percent = Math.max(
+        0,
+        Math.min(100, Math.round((progress ?? 0) * 100)),
+      );
+      onProgress?.(percent);
+    };
+
+    await conversion.execute();
+
+    if (!target.buffer || target.buffer.byteLength <= 0) {
+      throw new Error('Falha ao comprimir o vídeo.');
+    }
+
+    return new File(
+      [target.buffer],
+      buildOutputName(file.name, spec.extension),
+      { type: spec.mime },
+    );
+  } finally {
+    input.dispose();
   }
-  const data = toBytes(await ffmpeg.readFile(output));
-  const copy = new Uint8Array(data.byteLength);
-  copy.set(data);
-  await ffmpeg.deleteFile(output).catch(() => false);
-  return new File([copy], downloadName, { type: 'video/mp4' });
+}
+
+async function transcodePass(
+  file: File,
+  maxSide: number,
+  quality: QualityLevel,
+  frameRate: number,
+  onProgress?: (percent: number) => void,
+): Promise<File> {
+  const mp4Spec: OutputTargetSpec = {
+    kind: 'mp4',
+    mime: 'video/mp4',
+    extension: '.mp4',
+  };
+  const webmSpec: OutputTargetSpec = {
+    kind: 'webm',
+    mime: 'video/webm',
+    extension: '.webm',
+  };
+  const specs = isWebmFile(file) ? [webmSpec, mp4Spec] : [mp4Spec, webmSpec];
+
+  for (const spec of specs) {
+    const encoded = await tryTranscodeWithFormat(
+      file,
+      spec,
+      maxSide,
+      quality,
+      frameRate,
+      onProgress,
+    );
+    if (encoded) {
+      return encoded;
+    }
+  }
+
+  throw new Error('Navegador sem suporte de codec para comprimir este vídeo.');
 }
 
 export async function compressVideo(
@@ -112,32 +167,16 @@ export async function compressVideo(
   limitBytes: number,
   onProgress?: (percent: number) => void,
 ): Promise<CompressResult> {
-  let ffmpeg: FfmpegInstance;
-  try {
-    ffmpeg = await loadFfmpeg();
-  } catch {
-    return {
-      ok: false,
-      reason: 'failed',
-      error: 'Não foi possível carregar o compressor de vídeo.',
-    };
+  if (shouldBypassVideoCompression(file, limitBytes)) {
+    onProgress?.(100);
+    return { ok: true, file };
   }
 
-  const inputName = `input${inputExtension(file.name)}`;
-  const downloadName = outputName(file.name);
-  progressSink = onProgress ?? null;
+  const passes = VIDEO_PASSES.map(
+    ({ maxSide, quality, frameRate }) =>
+      () =>
+        transcodePass(file, maxSide, quality, frameRate, onProgress),
+  );
 
-  try {
-    const { fetchFile } = await import('@ffmpeg/util');
-    await ffmpeg.writeFile(inputName, await fetchFile(file));
-    const passes = PASSES.map(
-      ({ maxSide, crf }) => () => transcode(ffmpeg, inputName, downloadName, maxSide, crf),
-    );
-    return (await compressToLimit({ passes, limitBytes })) as CompressResult;
-  } catch {
-    return { ok: false, reason: 'failed', error: 'Falha ao comprimir o vídeo.' };
-  } finally {
-    progressSink = null;
-    await ffmpeg.deleteFile(inputName).catch(() => false);
-  }
+  return (await compressToLimit({ passes, limitBytes })) as CompressResult;
 }
