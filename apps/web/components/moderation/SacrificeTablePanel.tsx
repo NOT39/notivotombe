@@ -31,7 +31,6 @@ interface SacrificeTablePanelProps {
   challenges: ChallengeWithDetails[];
   pendingSubmissions: PendingSubmission[];
   onRefresh: () => void;
-  onEmitStateChange?: (payload?: any) => void;
 }
 
 export function SacrificeTablePanel({
@@ -41,7 +40,6 @@ export function SacrificeTablePanel({
   challenges,
   pendingSubmissions = [],
   onRefresh,
-  onEmitStateChange,
 }: SacrificeTablePanelProps) {
   const [activeTab, setActiveTab] = useState<'QUEUE' | 'ARCHITECT'>('QUEUE');
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -88,7 +86,6 @@ export function SacrificeTablePanel({
       } else {
         setRejectingId(null);
         setRejectionReason('');
-        onEmitStateChange?.({ type: 'submission:reviewed', submissionId, action });
         onRefresh();
       }
     } catch {
@@ -118,7 +115,6 @@ export function SacrificeTablePanel({
         alert(data.error || 'Falha ao erguer seção.');
       } else {
         setSectionTitle('');
-        onEmitStateChange?.({ type: 'section:created' });
         onRefresh();
       }
     } catch {
@@ -139,7 +135,6 @@ export function SacrificeTablePanel({
         method: 'DELETE',
       });
       if (res.ok) {
-        onEmitStateChange?.({ type: 'section:deleted', sectionId });
         onRefresh();
       } else {
         const data = await res.json().catch(() => ({}));
@@ -176,7 +171,6 @@ export function SacrificeTablePanel({
         setChDesc('');
         setChReward('');
         setOpenSectionFormId(null);
-        onEmitStateChange?.({ type: 'challenge:created' });
         onRefresh();
       }
     } catch {
@@ -195,7 +189,6 @@ export function SacrificeTablePanel({
         method: 'DELETE',
       });
       if (res.ok) {
-        onEmitStateChange?.({ type: 'challenge:updated', challengeId, action: 'deleted' });
         onRefresh();
       } else {
         const data = await res.json().catch(() => ({}));

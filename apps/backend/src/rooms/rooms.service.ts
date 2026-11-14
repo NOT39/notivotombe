@@ -8,10 +8,14 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { DatabaseService } from '../database/database.service';
 import { getMediaDir } from '../media/media.service';
+import { RoomEventBus } from '../sse/room-event.bus';
 
 @Injectable()
 export class RoomsService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly events: RoomEventBus,
+  ) {}
 
   async getRoom(code: string) {
     const roomCode = (code || '').trim().toUpperCase();
@@ -82,7 +86,11 @@ export class RoomsService {
       );
     }
 
-    // Deleta a câmara no PostgreSQL (cascateamento remove users, sections, challenges, submissions)
+    this.events.publish('room:closed', room.id, {
+      roomId: room.id,
+      reason: 'Câmara ritual encerrada.',
+    });
+
     await this.db.query(`DELETE FROM rooms WHERE id = $1`, [room.id]);
 
     // Remove pasta física de mídias da câmara se existir

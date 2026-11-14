@@ -7,7 +7,7 @@ import {
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { DatabaseService } from '../database/database.service';
-import { TombeGateway } from '../gateway/tombe.gateway';
+import { RoomEventBus } from '../sse/room-event.bus';
 import { getMediaDir } from '../media/media.service';
 import {
   parsePurgeIntervalMinutes,
@@ -25,7 +25,7 @@ export class PurgeService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly db: DatabaseService,
-    private readonly gateway: TombeGateway,
+    private readonly events: RoomEventBus,
   ) {}
 
   /**
@@ -99,8 +99,11 @@ export class PurgeService implements OnModuleInit, OnModuleDestroy {
           `Expurgando câmara ${room.code} (ID: ${room.id}, expirada em ${room.expires_at})...`,
         );
 
-        // Notifica clientes conectados antes de fechar o ciclo
-        this.gateway.emitRoomPurged(room.id);
+        this.events.publish('room:purged', room.id, {
+          roomId: room.id,
+          reason:
+            'A câmara ritual expirou após o ciclo de 24 horas e foi purgada.',
+        });
 
         // Deleção em cascata no banco de dados (ON DELETE CASCADE)
         await this.db.query(`DELETE FROM rooms WHERE id = $1`, [room.id]);

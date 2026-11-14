@@ -6,10 +6,10 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { jwtVerify } from 'jose';
 import { DatabaseService } from '../../database/database.service';
 import { ROLES_KEY } from '../decorators/roles.decorator';
-import { UserRole, SessionPayload, AUTH_COOKIE_NAME } from '../types';
+import { UserRole, SessionPayload } from '../types';
+import { decodeSessionToken, readRequestToken } from '../session-token';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -17,21 +17,6 @@ export class RolesGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly db: DatabaseService,
   ) {}
-
-  private getAuthSecretKey(): Uint8Array {
-    const secret = process.env.AUTH_SECRET;
-    if (!secret || secret.length < 32) {
-      if (process.env.NODE_ENV === 'production') {
-        throw new Error(
-          'AUTH_SECRET deve estar configurado com pelo menos 32 caracteres em produção.',
-        );
-      }
-      return new TextEncoder().encode(
-        'chave-padrao-de-desenvolvimento-notivotombe-32chars',
-      );
-    }
-    return new TextEncoder().encode(secret);
-  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(
@@ -42,27 +27,16 @@ export class RolesGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
 
     // 1. Extrai token do cabeçalho Authorization ou do Cookie
-    let token: string | null = null;
-    const authHeader = request.headers['authorization'];
-    if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-      token = authHeader.substring(7).trim();
-    } else if (request.cookies && request.cookies[AUTH_COOKIE_NAME]) {
-      token = request.cookies[AUTH_COOKIE_NAME];
-    }
+    let token: string | null = readRequestToken(request);
 
     if (!token) {
       throw new UnauthorizedException('Sessão não autenticada. Token ausente.');
     }
 
-    // 2. Valida assinatura e expiração do JWT via jose
     let session: SessionPayload;
     try {
-      const key = this.getAuthSecretKey();
-      const { payload } = await jwtVerify(token, key, {
-        algorithms: ['HS256'],
-      });
-      session = payload as unknown as SessionPayload;
-    } catch (err: any) {
+      session = await decodeSessionToken(token);
+    } catch {
       throw new UnauthorizedException('Sessão inválida, forjada ou expirada.');
     }
 

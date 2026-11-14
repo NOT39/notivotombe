@@ -135,8 +135,8 @@ async function runInfraTests() {
     'Traefik deve conter router HTTP parametrizado para o backend',
   );
   assert.ok(
-    composeContent.includes('PathPrefix(`/api`)') && composeContent.includes('PathPrefix(`/socket.io`)'),
-    'Router do backend no Traefik deve interceptar /api e /socket.io com WebSocket',
+    composeContent.includes('PathPrefix(`/api`)') && !composeContent.includes('PathPrefix(`/socket.io`)'),
+    'Router do backend no Traefik deve interceptar /api e não expor /socket.io',
   );
   assert.ok(
     composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.priority=100'),

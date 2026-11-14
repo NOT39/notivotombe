@@ -13,7 +13,7 @@ import {
   Loader2,
   Check,
 } from 'lucide-react';
-import { PresenceUser } from '@/lib/socket';
+import { PresenceUser } from '@/lib/sse/types';
 import { UserRole } from '@/types/database';
 
 interface ManagePlayersModalProps {

@@ -1,0 +1,19 @@
+# Evidência
+
+Comando: `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54322/notivotombe_test NODE_ENV=test npm run test:integration`
+
+Também passaram `npm run test:infra` e `npm --workspace=apps/web run lint`.
+
+Resultado do stream e do expurgo:
+
+```
+[Test SSE] 3. Recusando conexões sem sessão válida...
+[Test SSE] 4. Conectando presença, keep-alive e moderação...
+[Test SSE] 5. Isolando eventos de seção entre câmaras...
+[Test SSE] 6. Alerta de moderação só para quem julga...
+[Test SSE] 7. player:left apenas na última aba...
+[Test SSE] 8. Expurgo avisa a câmara antes de apagar...
+[Test SSE] ✓ Stream SSE e PurgeService passaram.
+```
+
+A suíte `test:integration` terminou com exit code 0.

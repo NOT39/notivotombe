@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useSocket, PresenceUser } from '@/lib/socket';
+import { useRoomEvents } from '@/lib/sse/use-room-events';
+import { RoomRefreshActions } from '@/lib/sse/types';
 import { ConnectionBadge, RoomClosedModal, CloseRoomConfirmModal } from '@/components/room';
 import { ChallengeBoard, ProofSubmissionModal, RedemptionScrollModal, ApprovedSubmissionReward } from '@/components/challenges';
 import { SacrificeTablePanel } from '@/components/moderation';
@@ -73,10 +74,12 @@ export default function SalaLivePage() {
   const [isRoomClosed, setIsRoomClosed] = useState(false);
   const [closureReason, setClosureReason] = useState<string | null>(null);
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
+  const [snapshotReady, setSnapshotReady] = useState(false);
+  const initialSnapshot = useRef(false);
 
   // Busca dados da sessão autenticada (se existir)
   const fetchAuthMe = useCallback(() => {
-    fetch('/api/auth/me')
+    return fetch('/api/auth/me')
       .then((res) => {
         if (res.status === 401 && roomCode) {
           router.push(`/entrar/${roomCode}`);
@@ -113,8 +116,8 @@ export default function SalaLivePage() {
 
   // Busca lista de participantes da câmara
   const fetchMembers = useCallback(() => {
-    if (!roomCode) return;
-    fetch(`/api/rooms/${roomCode}/users`)
+    if (!roomCode) return Promise.resolve();
+    return fetch(`/api/rooms/${roomCode}/users`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.users) {
@@ -126,8 +129,8 @@ export default function SalaLivePage() {
 
   // Busca submissões pendentes para moderadores e administradores
   const fetchPendingSubmissions = useCallback(() => {
-    if (!roomCode || !canModerate) return;
-    fetch(`/api/rooms/${roomCode}/submissions/pending`)
+    if (!roomCode || !canModerate) return Promise.resolve();
+    return fetch(`/api/rooms/${roomCode}/submissions/pending`)
       .then((res) => {
         if (res.status === 410 || res.status === 404) {
           setIsRoomClosed(true);
@@ -145,8 +148,8 @@ export default function SalaLivePage() {
 
   // Busca seções da sala
   const refreshSections = useCallback(() => {
-    if (!roomCode) return;
-    fetch(`/api/rooms/${roomCode}/sections`)
+    if (!roomCode) return Promise.resolve();
+    return fetch(`/api/rooms/${roomCode}/sections`)
       .then((res) => {
         if (res.status === 410 || res.status === 404) {
           setIsRoomClosed(true);
@@ -167,8 +170,8 @@ export default function SalaLivePage() {
 
   // Busca desafios e status da câmara
   const refreshChallenges = useCallback(() => {
-    if (!roomCode) return;
-    fetch(`/api/rooms/${roomCode}/challenges`)
+    if (!roomCode) return Promise.resolve();
+    return fetch(`/api/rooms/${roomCode}/challenges`)
       .then((res) => {
         if (res.status === 410 || res.status === 404) {
           setIsRoomClosed(true);
@@ -188,42 +191,52 @@ export default function SalaLivePage() {
 
   // Recarregamento geral de todos os dados da sala
   const refreshAllState = useCallback(() => {
-    fetchAuthMe();
-    refreshSections();
-    refreshChallenges();
-    fetchMembers();
-    fetchPendingSubmissions();
+    return Promise.all([
+      fetchAuthMe(),
+      refreshSections(),
+      refreshChallenges(),
+      fetchMembers(),
+      fetchPendingSubmissions(),
+    ]);
   }, [fetchAuthMe, refreshSections, refreshChallenges, fetchMembers, fetchPendingSubmissions]);
 
   useEffect(() => {
-    refreshAllState();
+    let cancelled = false;
+    refreshAllState().finally(() => {
+      if (cancelled || initialSnapshot.current) return;
+      initialSnapshot.current = true;
+      setSnapshotReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [refreshAllState]);
 
-  // Polling suave a cada 7 segundos para redundância contra qualquer oscilação
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && !document.hidden) {
-        refreshAllState();
-      }
-    }, 7000);
-    return () => clearInterval(timer);
-  }, [refreshAllState]);
-
-  // Conexão WebSocket com sincronização imediata em tempo real
-  const { status, error, presenceList, emitStateChange } = useSocket(roomCode, {
-    onPlayerJoined: () => {
-      fetchMembers();
-    },
-    onPlayerLeft: () => {
-      fetchMembers();
-    },
-    onStateUpdate: () => {
-      refreshAllState();
-    },
-    onRoomClosed: (reason) => {
+  const actionsRef = useRef<RoomRefreshActions>({
+    refreshSections: () => {},
+    refreshChallenges: () => {},
+    fetchMembers: () => {},
+    fetchPendingSubmissions: () => {},
+    fetchAuthMe: () => {},
+    closeRoom: () => {},
+    catchUp: () => {},
+  });
+  actionsRef.current = {
+    refreshSections,
+    refreshChallenges,
+    fetchMembers,
+    fetchPendingSubmissions,
+    fetchAuthMe,
+    closeRoom: (reason) => {
       setIsRoomClosed(true);
       if (reason) setClosureReason(reason);
     },
+    catchUp: () => refreshAllState(),
+  };
+
+  const { status, error, presenceList } = useRoomEvents(roomCode, {
+    snapshotReady,
+    actionsRef,
   });
 
   const handleCopyLink = () => {
@@ -251,7 +264,6 @@ export default function SalaLivePage() {
         },
       );
       if (res.ok) {
-        emitStateChange({ type: 'member:promoted', userId: targetUser.id });
         refreshAllState();
       } else {
         const data = await res.json().catch(() => ({}));
@@ -278,7 +290,6 @@ export default function SalaLivePage() {
         },
       );
       if (res.ok) {
-        emitStateChange({ type: 'member:demoted', userId: targetUser.id });
         refreshAllState();
       } else {
         const data = await res.json().catch(() => ({}));
@@ -298,7 +309,6 @@ export default function SalaLivePage() {
         method: 'DELETE',
       });
       if (res.ok) {
-        emitStateChange({ type: 'challenge:updated', challengeId, action: 'deleted' });
         refreshChallenges();
       } else {
         const data = await res.json().catch(() => ({}));
@@ -416,7 +426,6 @@ export default function SalaLivePage() {
               challenges={challenges}
               pendingSubmissions={pendingSubmissions}
               onRefresh={refreshAllState}
-              onEmitStateChange={emitStateChange}
             />
           )}
 
@@ -642,7 +651,6 @@ export default function SalaLivePage() {
           onClose={() => setActiveSubmissionChallenge(null)}
           onSubmissionSuccess={() => {
             setActiveSubmissionChallenge(null);
-            emitStateChange({ type: 'submission:created' });
             refreshAllState();
           }}
         />
@@ -663,7 +671,6 @@ export default function SalaLivePage() {
         onClose={() => setIsCloseConfirmOpen(false)}
         onRoomPurged={() => {
           setIsCloseConfirmOpen(false);
-          emitStateChange({ type: 'room:closed' });
           router.push(`/sala/${roomCode}/encerrada`);
         }}
       />

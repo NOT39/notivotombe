@@ -7,8 +7,8 @@ Repositório Oficial: `/home/pye/Projetos/notivotombe`
 ## 1. Estrutura do Monorepo e Aplicações (`apps/`)
 
 - Todo código executável das aplicações reside obrigatoriamente dentro do diretório `apps/`:
-  - `apps/web/`: Frontend Next.js 14 (App Router, Tailwind CSS, Lucide Icons, Socket.IO client).
-  - `apps/backend/`: Backend NestJS v12 (REST API, `TombeGateway` para WebSockets, `PurgeScheduler` com `@nestjs/schedule`, PostgreSQL via `pg`).
+  - `apps/web/`: Frontend Next.js 14 (App Router, Tailwind CSS, Lucide Icons, SSE da sala).
+  - `apps/backend/`: Backend NestJS v12 (REST API, stream SSE da sala, `PurgeScheduler` com loop agendado, PostgreSQL via `pg`).
 - O `package.json` raiz gerencia os workspaces: `["apps/web", "apps/backend"]`.
 - Comandos npm com workspace devem utilizar o caminho completo:
   - `npm --workspace=apps/web run lint`
@@ -19,10 +19,10 @@ Repositório Oficial: `/home/pye/Projetos/notivotombe`
 
 ## 2. Topologia de Infraestrutura & Deploy no Coolify
 
-- **Deploy Nativo via Traefik:** O roteamento reverso de HTTP (`/api`) e WebSockets (`/socket.io`) é gerenciado nativamente pelo Traefik do Coolify por meio de labels no `docker-compose.yml`. O Caddy e o arquivo `Caddyfile` foram permanentemente removidos.
+- **Deploy Nativo via Traefik:** O roteamento reverso de HTTP (`/api`, inclusive o stream SSE) é gerenciado nativamente pelo Traefik do Coolify por meio de labels no `docker-compose.yml`. O Caddy e o arquivo `Caddyfile` foram permanentemente removidos.
 - **Topologia de 3 Serviços:**
   - `db`: PostgreSQL 16 Alpine com volume persistente `pgdata`.
-  - `backend`: NestJS v12 na porta interna `3001` (com labels Traefik para `/api` e `/socket.io`).
+  - `backend`: NestJS v12 na porta interna `3001` (com labels Traefik para `/api`).
   - `web`: Next.js 14 na porta interna `3000` (com label Traefik para `/`).
 - **Eliminação de Serviços Redundantes:** Microsserviços legados externos (`realtime` e `expirer`) foram absorvidos pelo NestJS e não devem ser reintroduzidos.
 - **Hardening de Contêineres:** Todo Dockerfile multi-stage deve rodar obrigatoriamente sob usuário não-root (`USER node`) e possuir healthcheck ativo.
