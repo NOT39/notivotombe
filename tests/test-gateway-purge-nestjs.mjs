@@ -1,25 +1,18 @@
 /**
- * Teste automatizado de integração para a Tarefa BE-17:
- * - TombeGateway (WebSocket Realtime com Socket.IO no NestJS v12):
- *   - Autenticação rigorosa no handshake via JWT (auth.token ou cookie)
- *   - Recusa de conexão sem token, com token inválido e com usuário bloqueado/expirado
- *   - Associação automática à câmara (socket.join(roomId))
- *   - Canal prioritário para moderação (moderation:roomId) para admin e moderadores
- *   - Gestão de presença em memória (room:presence) e difusão de player:joined e player:left
- *   - Retransmissão segura de room:state_change -> room:state_update isolado por câmara
- *   - Isolamento multitenant estrito (nenhum evento vaza entre salas distintas)
- * - PurgeScheduler / PurgeService (Expurgo agendado):
- *   - Emissão de room:purged antes da exclusão
- *   - Deleção em cascata no PostgreSQL de câmaras com expires_at < NOW()
- *   - Exclusão física de diretórios de mídia de salas expiradas
- *   - Varredura e remoção de pastas de mídia órfãs
- *   - Preservação integral de câmaras ativas e suas mídias
+ * Teste de integração do stream SSE da sala e do expurgo agendado:
+ * - Recusa sem sessão, com token inválido, usuário bloqueado, câmara expirada
+ *   e sessão de outra câmara
+ * - Headers de keep-alive e comentário `: keep-alive`
+ * - Presença em memória, player:joined e player:left só na última aba
+ * - moderation:alert apenas para admin e moderador
+ * - Isolamento entre câmaras quando uma seção é criada
+ * - room:purged antes da exclusão da câmara expirada
  */
 import * as assert from 'node:assert';
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
-import { io as ioClient } from 'socket.io-client';
 import pg from 'pg';
 
 const testDatabaseUrl =
@@ -28,18 +21,170 @@ const testDatabaseUrl =
 
 const testPort = 33337;
 const baseUrl = `http://127.0.0.1:${testPort}/api`;
-const wsUrl = `http://127.0.0.1:${testPort}`;
 
 const mediaDir =
   process.env.MEDIA_DIR || path.resolve(process.cwd(), 'data', 'media');
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function headerValue(rawHeaders, name) {
+  const lower = name.toLowerCase();
+  for (let i = 0; i < rawHeaders.length; i += 2) {
+    if (String(rawHeaders[i]).toLowerCase() === lower) {
+      return rawHeaders[i + 1];
+    }
+  }
+  return undefined;
+}
+
+function connectSse(roomCode, token) {
+  const events = [];
+  let keepAliveCount = 0;
+  let statusCode = 0;
+  let rawHeaders = [];
+  let bodyError = '';
+  let headersReady = false;
+  let bodyReady = false;
+  const waiters = [];
+
+  const notify = () => {
+    const pending = waiters.splice(0);
+    for (const waiter of pending) waiter();
+  };
+
+  const req = http.request(
+    {
+      hostname: '127.0.0.1',
+      port: testPort,
+      path: `/api/rooms/${encodeURIComponent(roomCode)}/events`,
+      method: 'GET',
+      headers: token
+        ? {
+            Authorization: `Bearer ${token}`,
+            Accept: 'text/event-stream',
+          }
+        : { Accept: 'text/event-stream' },
+    },
+    (res) => {
+      statusCode = res.statusCode || 0;
+      rawHeaders = res.rawHeaders || [];
+      headersReady = true;
+      res.setEncoding('utf8');
+
+      if (statusCode !== 200) {
+        res.on('data', (chunk) => {
+          bodyError += chunk;
+        });
+        res.on('end', () => {
+          bodyReady = true;
+          notify();
+        });
+        notify();
+        return;
+      }
+
+      let buffer = '';
+      res.on('data', (chunk) => {
+        buffer += chunk;
+        let splitAt = buffer.indexOf('\n\n');
+        while (splitAt >= 0) {
+          const raw = buffer.slice(0, splitAt);
+          buffer = buffer.slice(splitAt + 2);
+          consumeFrame(raw);
+          splitAt = buffer.indexOf('\n\n');
+        }
+      });
+      notify();
+    },
+  );
+
+  req.on('error', () => {
+    headersReady = true;
+    bodyReady = true;
+    notify();
+  });
+  req.end();
+
+  function consumeFrame(raw) {
+    const lines = raw.split('\n').filter((line) => line.length > 0);
+    if (lines.length === 0) return;
+    if (lines.every((line) => line.startsWith(':'))) {
+      if (raw.includes('keep-alive')) keepAliveCount += 1;
+      notify();
+      return;
+    }
+
+    let eventName = 'message';
+    const dataLines = [];
+    for (const line of lines) {
+      if (line.startsWith('event:')) eventName = line.slice(6).trim();
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+    }
+    if (eventName === 'room' && dataLines.length > 0) {
+      events.push(JSON.parse(dataLines.join('\n')));
+      notify();
+    }
+  }
+
+  async function whenReady(ms = 5000) {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      if (headersReady && (statusCode === 200 || bodyReady)) return statusCode;
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 30);
+        waiters.push(() => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+    throw new Error(`Timeout aguardando headers SSE (status ${statusCode})`);
+  }
+
+  async function waitFor(predicate, ms = 5000) {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      const found = events.find(predicate);
+      if (found) return found;
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 40);
+        waiters.push(() => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+    throw new Error(
+      `Timeout aguardando evento SSE. Vistos: ${events.map((event) => event.type).join(', ')}`,
+    );
+  }
+
+  return {
+    events,
+    whenReady,
+    waitFor,
+    close: () => req.destroy(),
+    header: (name) => headerValue(rawHeaders, name),
+    get statusCode() {
+      return statusCode;
+    },
+    get keepAliveCount() {
+      return keepAliveCount;
+    },
+    get bodyError() {
+      return bodyError;
+    },
+  };
+}
+
 async function runGatewayPurgeNestJSTests() {
-  console.log('[Test BE-17] Iniciando testes de TombeGateway e PurgeService no NestJS v12...');
+  console.log('[Test SSE] Iniciando testes de stream SSE e PurgeService...');
 
   const pool = new pg.Pool({ connectionString: testDatabaseUrl });
 
-  // 1. Iniciar processo do backend NestJS
-  console.log('[Test BE-17] 1. Subindo instância do backend NestJS na porta 33337...');
+  console.log('[Test SSE] 1. Subindo instância do backend NestJS na porta 33337...');
   const backendProcess = spawn('node', ['apps/backend/dist/main.js'], {
     env: {
       ...process.env,
@@ -69,10 +214,12 @@ async function runGatewayPurgeNestJSTests() {
     serverLogs += data.toString();
   });
 
+  const streams = [];
+
   try {
     const startTime = Date.now();
     while (!serverStarted && Date.now() - startTime < 10000) {
-      await new Promise((r) => setTimeout(r, 200));
+      await sleep(200);
     }
 
     assert.ok(
@@ -80,10 +227,8 @@ async function runGatewayPurgeNestJSTests() {
       `Servidor NestJS não inicializou no tempo limite. Logs:\n${serverLogs}`,
     );
 
-    // 2. Setup de Câmaras e Usuários via API REST
-    console.log('[Test BE-17] 2. Criando câmaras ritualísticas de teste (Room A e Room B)...');
-    
-    // Room A (Ativa)
+    console.log('[Test SSE] 2. Criando câmaras ritualísticas de teste...');
+
     const createResA = await fetch(`${baseUrl}/auth/rooms/create`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -94,11 +239,12 @@ async function runGatewayPurgeNestJSTests() {
       }),
     });
     assert.strictEqual(createResA.status, 201);
-    const roomA = (await createResA.json()).room;
+    const createdA = await createResA.json();
+    const roomA = createdA.room;
     const roomCodeA = roomA.code;
     const roomIdA = roomA.id;
+    const tokenAdminA = createdA.token;
 
-    // Room B (Expirará para teste de expurgo)
     const createResB = await fetch(`${baseUrl}/auth/rooms/create`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -109,12 +255,11 @@ async function runGatewayPurgeNestJSTests() {
       }),
     });
     assert.strictEqual(createResB.status, 201);
-    const roomB = (await createResB.json()).room;
+    const createdB = await createResB.json();
+    const roomB = createdB.room;
     const roomCodeB = roomB.code;
     const roomIdB = roomB.id;
 
-    // Usuários da Room A:
-    // Player A1
     const joinA1Res = await fetch(`${baseUrl}/auth/rooms/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -123,7 +268,6 @@ async function runGatewayPurgeNestJSTests() {
     assert.strictEqual(joinA1Res.status, 200);
     const tokenA1 = (await joinA1Res.json()).token;
 
-    // Player A2
     const joinA2Res = await fetch(`${baseUrl}/auth/rooms/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -132,7 +276,6 @@ async function runGatewayPurgeNestJSTests() {
     assert.strictEqual(joinA2Res.status, 200);
     const tokenA2 = (await joinA2Res.json()).token;
 
-    // Moderador A
     const joinModARes = await fetch(`${baseUrl}/auth/rooms/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -142,13 +285,10 @@ async function runGatewayPurgeNestJSTests() {
     const tokenModA = modJoinData.token;
     const modAUserId = modJoinData.user.id;
 
-    // Promove moderador na Room A
-    await pool.query(
-      `UPDATE room_users SET role = 'moderator' WHERE id = $1`,
-      [modAUserId],
-    );
+    await pool.query(`UPDATE room_users SET role = 'moderator' WHERE id = $1`, [
+      modAUserId,
+    ]);
 
-    // Usuário da Room B:
     const joinB1Res = await fetch(`${baseUrl}/auth/rooms/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -157,296 +297,328 @@ async function runGatewayPurgeNestJSTests() {
     assert.strictEqual(joinB1Res.status, 200);
     const tokenB1 = (await joinB1Res.json()).token;
 
-    // ========================================================
-    // 3. TESTE DE AUTENTICAÇÃO E RECUSA DE WEBSOCKET
-    // ========================================================
-    console.log('[Test BE-17] 3. Testando recusa de sockets não autenticados e inválidos...');
-
-    // Recusa sem token
-    await new Promise((resolve, reject) => {
-      const unauthSocket = ioClient(wsUrl, {
-        transports: ['websocket'],
-        reconnection: false,
-      });
-
-      unauthSocket.on('connect_error', (err) => {
-        assert.ok(
-          err.message.includes('Autenticação requerida'),
-          'Deve recusar socket sem token de sessão',
-        );
-        unauthSocket.close();
-        resolve();
-      });
-
-      unauthSocket.on('connect', () => {
-        unauthSocket.close();
-        reject(new Error('Socket não deveria conectar sem autenticação!'));
-      });
+    const createResC = await fetch(`${baseUrl}/auth/rooms/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'MestreSalaC',
+        title: 'Câmara Expirada',
+        password: 'senha_mestre_gama',
+      }),
     });
+    assert.strictEqual(createResC.status, 201);
+    const createdC = await createResC.json();
+    await pool.query(
+      `UPDATE rooms SET expires_at = NOW() - INTERVAL '1 hour' WHERE id = $1`,
+      [createdC.room.id],
+    );
 
-    // Recusa com token inválido/forjado
-    await new Promise((resolve, reject) => {
-      const forgedSocket = ioClient(wsUrl, {
-        transports: ['websocket'],
-        reconnection: false,
-        auth: { token: 'token-forjado-invalido-123456' },
-      });
+    console.log('[Test SSE] 3. Recusando conexões sem sessão válida...');
 
-      forgedSocket.on('connect_error', (err) => {
-        assert.ok(
-          err.message.includes('Falha na autenticação'),
-          'Deve recusar token com assinatura inválida',
-        );
-        forgedSocket.close();
-        resolve();
-      });
+    const missing = connectSse(roomCodeA);
+    streams.push(missing);
+    assert.strictEqual(await missing.whenReady(), 401);
+    assert.ok(
+      missing.bodyError.includes('Autenticação requerida'),
+      missing.bodyError,
+    );
 
-      forgedSocket.on('connect', () => {
-        forgedSocket.close();
-        reject(new Error('Socket forjado não deveria conectar!'));
-      });
-    });
+    const forged = connectSse(roomCodeA, 'token-forjado-invalido-123456');
+    streams.push(forged);
+    assert.strictEqual(await forged.whenReady(), 401);
+    assert.ok(
+      forged.bodyError.includes('Falha na autenticação'),
+      forged.bodyError,
+    );
 
-    // Recusa com usuário bloqueado
     const blockedJoinRes = await fetch(`${baseUrl}/auth/rooms/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ roomCode: roomCodeA, username: 'IniciadoBloqueado' }),
     });
     const blockedData = await blockedJoinRes.json();
-    await pool.query(
-      `UPDATE room_users SET status = 'blocked' WHERE id = $1`,
-      [blockedData.user.id],
-    );
+    await pool.query(`UPDATE room_users SET status = 'blocked' WHERE id = $1`, [
+      blockedData.user.id,
+    ]);
 
-    await new Promise((resolve, reject) => {
-      const blockedSocket = ioClient(wsUrl, {
-        transports: ['websocket'],
-        reconnection: false,
-        auth: { token: blockedData.token },
-      });
+    const blocked = connectSse(roomCodeA, blockedData.token);
+    streams.push(blocked);
+    assert.strictEqual(await blocked.whenReady(), 403);
+    assert.ok(blocked.bodyError.includes('bloqueado'), blocked.bodyError);
 
-      blockedSocket.on('connect_error', (err) => {
-        assert.ok(
-          err.message.includes('bloqueado'),
-          'Deve recusar usuário com status blocked no banco',
-        );
-        blockedSocket.close();
-        resolve();
-      });
+    const expired = connectSse(createdC.room.code, createdC.token);
+    streams.push(expired);
+    assert.strictEqual(await expired.whenReady(), 403);
+    assert.ok(expired.bodyError.includes('expirada'), expired.bodyError);
 
-      blockedSocket.on('connect', () => {
-        blockedSocket.close();
-        reject(new Error('Socket bloqueado não deveria conectar!'));
-      });
-    });
+    const foreign = connectSse(roomCodeB, tokenA1);
+    streams.push(foreign);
+    assert.strictEqual(await foreign.whenReady(), 403);
+    assert.ok(foreign.bodyError.includes('não pertence'), foreign.bodyError);
 
-    // ========================================================
-    // 4. TESTE DE CONEXÃO AUTENTICADA, PRESENÇA E MODERAÇÃO
-    // ========================================================
-    console.log('[Test BE-17] 4. Testando conexão válida, lista de presença e moderação...');
-
-    // Conectar Player A1
-    const socketA1 = ioClient(wsUrl, {
-      transports: ['websocket'],
-      auth: { token: tokenA1 },
-    });
-
-    const presenceA1 = await new Promise((resolve) => {
-      socketA1.once('room:presence', (list) => {
-        resolve(list);
-      });
-    });
-
-    assert.strictEqual(presenceA1.length, 1);
-    assert.strictEqual(presenceA1[0].username, 'IniciadoA1');
-
-    // Conectar Player A2 e checar que A1 recebe player:joined
-    const joinedPromise = new Promise((resolve) => {
-      socketA1.once('player:joined', (player) => {
-        resolve(player);
-      });
-    });
-
-    const socketA2 = ioClient(wsUrl, {
-      transports: ['websocket'],
-      auth: { token: tokenA2 },
-    });
-
-    const joinedPlayer = await joinedPromise;
-    assert.strictEqual(joinedPlayer.username, 'IniciadoA2');
-
-    // Conectar Moderador A (com canal de moderação moderation:roomId)
-    const socketModA = ioClient(wsUrl, {
-      transports: ['websocket'],
-      auth: { token: tokenModA },
-    });
-
-    await new Promise((resolve) => {
-      socketModA.once('room:presence', (list) => {
-        assert.strictEqual(list.length, 3);
-        resolve();
-      });
-    });
-
-    // Testar alerta de moderação direcionado
-    const modAlertPromise = new Promise((resolve) => {
-      socketModA.once('moderation:alert', (alert) => {
-        resolve(alert);
-      });
-    });
-
-    let p1ReceivedModAlert = false;
-    socketA1.once('moderation:alert', () => {
-      p1ReceivedModAlert = true;
-    });
-
-    // Emite alerta via TombeGateway diretamente
-    await fetch(`${baseUrl}/broadcast`, {
+    const broadcastRes = await fetch(`${baseUrl}/broadcast`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomId: roomIdA, event: 'room:presence', payload: {} }),
+    });
+    assert.strictEqual(broadcastRes.status, 404);
+
+    console.log('[Test SSE] 4. Conectando presença, keep-alive e moderação...');
+
+    const streamA1 = connectSse(roomCodeA, tokenA1);
+    streams.push(streamA1);
+    assert.strictEqual(await streamA1.whenReady(), 200);
+    assert.ok(
+      String(streamA1.header('content-type')).includes('text/event-stream'),
+    );
+    assert.ok(String(streamA1.header('cache-control')).includes('no-cache'));
+    assert.ok(String(streamA1.header('cache-control')).includes('no-transform'));
+    assert.strictEqual(
+      String(streamA1.header('connection')).toLowerCase(),
+      'keep-alive',
+    );
+    assert.ok(String(streamA1.header('keep-alive')).includes('timeout=60'));
+    assert.strictEqual(streamA1.header('x-accel-buffering'), 'no');
+
+    const snapshotA1 = await streamA1.waitFor(
+      (event) => event.type === 'room:snapshot',
+    );
+    assert.strictEqual(snapshotA1.payload?.user?.username, 'IniciadoA1');
+    assert.ok(Array.isArray(snapshotA1.payload?.users));
+    assert.ok(Array.isArray(snapshotA1.payload?.sections));
+    assert.ok(Array.isArray(snapshotA1.payload?.challenges));
+    assert.strictEqual(typeof snapshotA1.payload?.userStatus, 'object');
+    assert.ok(snapshotA1.payload?.userStatus !== null);
+    assert.ok('hasPendingSubmission' in snapshotA1.payload.userStatus);
+    assert.ok(Array.isArray(snapshotA1.payload?.myApprovedSubmissions));
+    assert.ok(Array.isArray(snapshotA1.payload?.pendingSubmissions));
+    assert.ok(Array.isArray(snapshotA1.payload?.presence));
+
+    const presenceA1 = await streamA1.waitFor(
+      (event) => event.type === 'room:presence',
+    );
+    assert.ok(streamA1.keepAliveCount >= 1, 'Deve receber comentário : keep-alive');
+    assert.strictEqual(presenceA1.payload.length, 1);
+    assert.strictEqual(presenceA1.payload[0].username, 'IniciadoA1');
+
+    const streamA2 = connectSse(roomCodeA, tokenA2);
+    streams.push(streamA2);
+    const joined = await streamA1.waitFor(
+      (event) =>
+        event.type === 'player:joined' && event.payload?.username === 'IniciadoA2',
+    );
+    assert.strictEqual(joined.payload.username, 'IniciadoA2');
+    assert.strictEqual(await streamA2.whenReady(), 200);
+    const snapshotA2 = await streamA2.waitFor(
+      (event) => event.type === 'room:snapshot',
+    );
+    assert.strictEqual(snapshotA2.payload?.user?.username, 'IniciadoA2');
+    assert.ok(Array.isArray(snapshotA2.payload?.users));
+    assert.ok(Array.isArray(snapshotA2.payload?.sections));
+    assert.ok(Array.isArray(snapshotA2.payload?.challenges));
+    assert.strictEqual(typeof snapshotA2.payload?.userStatus, 'object');
+    assert.ok(snapshotA2.payload?.userStatus !== null);
+    assert.ok('hasPendingSubmission' in snapshotA2.payload.userStatus);
+    assert.ok(Array.isArray(snapshotA2.payload?.myApprovedSubmissions));
+    assert.ok(Array.isArray(snapshotA2.payload?.pendingSubmissions));
+    assert.ok(Array.isArray(snapshotA2.payload?.presence));
+
+    const streamMod = connectSse(roomCodeA, tokenModA);
+    streams.push(streamMod);
+    const snapshotMod = await streamMod.waitFor(
+      (event) => event.type === 'room:snapshot',
+    );
+    assert.strictEqual(snapshotMod.payload?.user?.username, 'JuizModeradorA');
+    assert.ok(Array.isArray(snapshotMod.payload?.users));
+    assert.ok(Array.isArray(snapshotMod.payload?.sections));
+    assert.ok(Array.isArray(snapshotMod.payload?.challenges));
+    assert.strictEqual(typeof snapshotMod.payload?.userStatus, 'object');
+    assert.ok(snapshotMod.payload?.userStatus !== null);
+    assert.ok('hasPendingSubmission' in snapshotMod.payload.userStatus);
+    assert.ok(Array.isArray(snapshotMod.payload?.myApprovedSubmissions));
+    assert.ok(Array.isArray(snapshotMod.payload?.pendingSubmissions));
+    assert.ok(Array.isArray(snapshotMod.payload?.presence));
+
+    const presenceMod = await streamMod.waitFor(
+      (event) =>
+        event.type === 'room:presence' &&
+        Array.isArray(event.payload) &&
+        event.payload.length === 3,
+    );
+    assert.strictEqual(presenceMod.payload.length, 3);
+
+    const lateJoinPromise = streamA1.waitFor(
+      (event) =>
+        event.type === 'player:joined' &&
+        event.payload?.username === 'IniciadoTardio',
+    );
+    const lateJoinRes = await fetch(`${baseUrl}/auth/rooms/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomCode: roomCodeA, username: 'IniciadoTardio' }),
+    });
+    assert.strictEqual(lateJoinRes.status, 200);
+    const lateJoined = await lateJoinPromise;
+    assert.strictEqual(lateJoined.payload.username, 'IniciadoTardio');
+    assert.strictEqual(lateJoined.payload.role, 'player');
+
+    const streamB1 = connectSse(roomCodeB, tokenB1);
+    streams.push(streamB1);
+    const presenceB1 = await streamB1.waitFor(
+      (event) => event.type === 'room:presence',
+    );
+    assert.strictEqual(presenceB1.payload.length, 1);
+    assert.strictEqual(presenceB1.payload[0].username, 'IniciadoB1');
+
+    console.log('[Test SSE] 5. Isolando eventos de seção entre câmaras...');
+
+    const sectionSeen = streamA2.waitFor(
+      (event) => event.type === 'section:created',
+    );
+    const sectionRes = await fetch(`${baseUrl}/rooms/${roomCodeA}/sections`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenAdminA}`,
+      },
+      body: JSON.stringify({ title: 'Provações de Sangue', orderIndex: 0 }),
+    });
+    assert.strictEqual(sectionRes.status, 201);
+    const sectionBody = await sectionRes.json();
+    const createdSection = await sectionSeen;
+    assert.strictEqual(createdSection.roomId, roomIdA);
+    assert.strictEqual(createdSection.payload.sectionId, sectionBody.section.id);
+    await sleep(200);
+    assert.strictEqual(
+      streamB1.events.some((event) => event.roomId === roomIdA),
+      false,
+      'Nenhum evento da câmara A deve chegar na câmara B',
+    );
+
+    console.log('[Test SSE] 6. Alerta de moderação só para quem julga...');
+
+    const challengeRes = await fetch(`${baseUrl}/rooms/${roomCodeA}/challenges`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenAdminA}`,
+      },
       body: JSON.stringify({
-        roomId: `moderation:${roomIdA}`,
-        event: 'moderation:alert',
-        payload: { type: 'NEW_SUBMISSION', title: 'Prova enviada' },
+        sectionId: sectionBody.section.id,
+        title: 'Beber o cálice',
+        description: 'Uma prova coletiva',
+        type: 'collective',
+        reward: 'Glória',
       }),
     });
+    const challengeText = await challengeRes.text();
+    assert.strictEqual(challengeRes.status, 201, challengeText);
+    const challengeBody = JSON.parse(challengeText);
 
-    const receivedAlert = await modAlertPromise;
-    assert.strictEqual(receivedAlert.type, 'NEW_SUBMISSION');
-    assert.strictEqual(p1ReceivedModAlert, false, 'Jogador comum não deve receber alerta de moderação');
+    const modAlert = streamMod.waitFor(
+      (event) => event.type === 'moderation:alert',
+    );
+    const playerCreated = streamA1.waitFor(
+      (event) => event.type === 'submission:created',
+    );
+    const submissionRes = await fetch(
+      `${baseUrl}/rooms/${roomCodeA}/challenges/${challengeBody.challenge.id}/submissions`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tokenA1}`,
+        },
+        body: JSON.stringify({
+          proofType: 'in_person',
+          description: 'Cumprido diante do altar',
+        }),
+      },
+    );
+    const submissionText = await submissionRes.text();
+    assert.strictEqual(submissionRes.status, 201, submissionText);
+    const alert = await modAlert;
+    assert.strictEqual(alert.payload.type, 'NEW_SUBMISSION');
+    await playerCreated;
+    assert.strictEqual(
+      streamA1.events.some((event) => event.type === 'moderation:alert'),
+      false,
+      'Jogador comum não deve receber alerta de moderação',
+    );
 
-    // ========================================================
-    // 5. TESTE DE ISOLAMENTO MULTITENANT E RETRANSMISSÃO
-    // ========================================================
-    console.log('[Test BE-17] 5. Testando isolamento multitenant entre salas distintas...');
+    console.log('[Test SSE] 7. player:left apenas na última aba...');
 
-    // Conectar Player B1 na Room B
-    const socketB1 = ioClient(wsUrl, {
-      transports: ['websocket'],
-      auth: { token: tokenB1 },
-    });
+    const streamA2Second = connectSse(roomCodeA, tokenA2);
+    streams.push(streamA2Second);
+    await streamA2Second.whenReady();
+    await streamA2Second.waitFor((event) => event.type === 'room:presence');
 
-    await new Promise((resolve) => {
-      socketB1.once('room:presence', (list) => {
-        assert.strictEqual(list.length, 1);
-        assert.strictEqual(list[0].username, 'IniciadoB1');
-        resolve();
-      });
-    });
+    streamA2.close();
+    await sleep(400);
+    assert.strictEqual(
+      streamA1.events.some((event) => event.type === 'player:left'),
+      false,
+      'Fechar uma aba não remove o jogador que ainda tem outra conexão',
+    );
 
-    // Monitorar que socketB1 NUNCA recebe eventos emitidos na Room A
-    let b1ReceivedLeakedEvent = false;
-    socketB1.on('room:state_update', (event) => {
-      if (event.roomId === roomIdA) {
-        b1ReceivedLeakedEvent = true;
-      }
-    });
+    const leftPromise = streamA1.waitFor((event) => event.type === 'player:left');
+    streamA2Second.close();
+    const left = await leftPromise;
+    assert.strictEqual(left.payload.username, 'IniciadoA2');
 
-    const stateUpdatePromise = new Promise((resolve) => {
-      socketA2.once('room:state_update', (event) => {
-        resolve(event);
-      });
-    });
+    console.log('[Test SSE] 8. Expurgo avisa a câmara antes de apagar...');
 
-    // Player A1 emite room:state_change
-    socketA1.emit('room:state_change', {
-      type: 'ritual:flame_lit',
-      step: 3,
-      message: 'A chama sagrada foi acesa na câmara A!',
-    });
-
-    const stateUpdateEvent = await stateUpdatePromise;
-    assert.strictEqual(stateUpdateEvent.roomId, roomIdA);
-    assert.strictEqual(stateUpdateEvent.actorUsername, 'IniciadoA1');
-    assert.strictEqual(stateUpdateEvent.type, 'ritual:flame_lit');
-    assert.strictEqual(b1ReceivedLeakedEvent, false, 'Nenhum evento deve vazar entre salas');
-
-    // ========================================================
-    // 6. TESTE DE DESCONEXÃO E EVENTO PLAYER:LEFT
-    // ========================================================
-    console.log('[Test BE-17] 6. Testando desconexão e evento player:left...');
-
-    const leftPromise = new Promise((resolve) => {
-      socketA1.once('player:left', (player) => {
-        resolve(player);
-      });
-    });
-
-    socketA2.close();
-    const leftPlayer = await leftPromise;
-    assert.strictEqual(leftPlayer.username, 'IniciadoA2');
-
-    // ========================================================
-    // 7. TESTES DE EXPURGO AGENDADO (PurgeService)
-    // ========================================================
-    console.log('[Test BE-17] 7. Testando ciclo de expurgo agendado (PurgeService)...');
-
-    // Criar pasta de mídia para Room A
     const roomMediaDirA = path.join(mediaDir, 'rooms', roomIdA);
     fs.mkdirSync(roomMediaDirA, { recursive: true });
     fs.writeFileSync(path.join(roomMediaDirA, 'arquivo_a.png'), 'dados A');
 
-    // Criar pasta de mídia para Room B
     const roomMediaDirB = path.join(mediaDir, 'rooms', roomIdB);
     fs.mkdirSync(roomMediaDirB, { recursive: true });
     fs.writeFileSync(path.join(roomMediaDirB, 'arquivo_b.png'), 'dados B');
 
-    // Criar pasta órfã
     const orphanRoomId = '00000000-0000-4000-a000-000000000000';
     const orphanDir = path.join(mediaDir, 'rooms', orphanRoomId);
     fs.mkdirSync(orphanDir, { recursive: true });
     fs.writeFileSync(path.join(orphanDir, 'orfa.png'), 'dados orfaos');
 
-    // Expira a Room B no PostgreSQL propositalmente
     await pool.query(
       `UPDATE rooms SET expires_at = NOW() - INTERVAL '1 hour' WHERE id = $1`,
       [roomIdB],
     );
 
-    // Socket B1 deve escutar o evento room:purged antes da destruição
-    const purgedPromise = new Promise((resolve) => {
-      socketB1.once('room:purged', (data) => {
-        resolve(data);
-      });
-    });
-
-    // Dispara o ciclo de expurgo via endpoint REST
+    const purgedPromise = streamB1.waitFor((event) => event.type === 'room:purged');
     const purgeRes = await fetch(`${baseUrl}/purge`, { method: 'POST' });
     assert.strictEqual(purgeRes.status, 200);
     const purgeData = await purgeRes.json();
-
     assert.ok(purgeData.expiredCount >= 1, 'Pelo menos 1 sala expirada deve ser expurgada');
-    assert.ok(purgeData.purgedOrphansCount >= 1, 'Pelo menos 1 pasta órfã deve ser removida');
+    assert.ok(
+      purgeData.purgedOrphansCount >= 1,
+      'Pelo menos 1 pasta órfã deve ser removida',
+    );
 
     const purgedEvent = await purgedPromise;
     assert.strictEqual(purgedEvent.roomId, roomIdB);
+    assert.strictEqual(purgedEvent.payload.roomId, roomIdB);
 
-    // Valida no banco que Room B foi excluída e Room A permanece
     const checkRoomB = await pool.query(`SELECT id FROM rooms WHERE id = $1`, [roomIdB]);
     assert.strictEqual(checkRoomB.rows.length, 0, 'Room B deve ter sido expurgada do banco');
 
     const checkRoomA = await pool.query(`SELECT id FROM rooms WHERE id = $1`, [roomIdA]);
     assert.strictEqual(checkRoomA.rows.length, 1, 'Room A ativa deve permanecer intacta');
 
-    // Valida remoção física da pasta da Room B e da pasta órfã
     assert.strictEqual(fs.existsSync(roomMediaDirB), false, 'Pasta de mídia de Room B deve ser deletada');
     assert.strictEqual(fs.existsSync(orphanDir), false, 'Pasta órfã deve ser deletada');
     assert.strictEqual(fs.existsSync(roomMediaDirA), true, 'Pasta de mídia da Room A ativa deve permanecer');
 
-    // Limpeza de sockets de teste
-    socketA1.close();
-    socketModA.close();
-    socketB1.close();
-
-    console.log('[Test BE-17] ✓ Todos os testes de TombeGateway e PurgeService passaram com 100% de sucesso!');
+    console.log('[Test SSE] ✓ Stream SSE e PurgeService passaram.');
   } finally {
+    for (const stream of streams) stream.close();
     backendProcess.kill('SIGTERM');
     await pool.end();
   }
 }
 
 runGatewayPurgeNestJSTests().catch((err) => {
-  console.error('[Test BE-17 Failed]:', err);
+  console.error('[Test SSE Failed]:', err);
   process.exit(1);
 });

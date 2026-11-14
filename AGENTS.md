@@ -7,8 +7,8 @@ Repositório Oficial: `/home/pye/Projetos/notivotombe`
 ## 1. Estrutura do Monorepo e Aplicações (`apps/`)
 
 - Todo código executável das aplicações reside obrigatoriamente dentro do diretório `apps/`:
-  - `apps/web/`: Frontend Next.js 14 (App Router, Tailwind CSS, Lucide Icons, Socket.IO client).
-  - `apps/backend/`: Backend NestJS v12 (REST API, `TombeGateway` para WebSockets, `PurgeScheduler` com `@nestjs/schedule`, PostgreSQL via `pg`).
+  - `apps/web/`: Frontend Next.js 14 (App Router, Tailwind CSS, Lucide Icons, SSE da sala).
+  - `apps/backend/`: Backend NestJS v12 (REST API, stream SSE da sala, `PurgeScheduler` com loop agendado, PostgreSQL via `pg`).
 - O `package.json` raiz gerencia os workspaces: `["apps/web", "apps/backend"]`.
 - Comandos npm com workspace devem utilizar o caminho completo:
   - `npm --workspace=apps/web run lint`
@@ -19,10 +19,10 @@ Repositório Oficial: `/home/pye/Projetos/notivotombe`
 
 ## 2. Topologia de Infraestrutura & Deploy no Coolify
 
-- **Deploy Nativo via Traefik:** O roteamento reverso de HTTP (`/api`) e WebSockets (`/socket.io`) é gerenciado nativamente pelo Traefik do Coolify por meio de labels no `docker-compose.yml`. O Caddy e o arquivo `Caddyfile` foram permanentemente removidos.
+- **Deploy Nativo via Traefik:** O roteamento reverso de HTTP (`/api`, inclusive o stream SSE) é gerenciado nativamente pelo Traefik do Coolify por meio de labels no `docker-compose.yml`. O Caddy e o arquivo `Caddyfile` foram permanentemente removidos.
 - **Topologia de 3 Serviços:**
   - `db`: PostgreSQL 16 Alpine com volume persistente `pgdata`.
-  - `backend`: NestJS v12 na porta interna `3001` (com labels Traefik para `/api` e `/socket.io`).
+  - `backend`: NestJS v12 na porta interna `3001` (com labels Traefik para `/api`).
   - `web`: Next.js 14 na porta interna `3000` (com label Traefik para `/`).
 - **Eliminação de Serviços Redundantes:** Microsserviços legados externos (`realtime` e `expirer`) foram absorvidos pelo NestJS e não devem ser reintroduzidos.
 - **Hardening de Contêineres:** Todo Dockerfile multi-stage deve rodar obrigatoriamente sob usuário não-root (`USER node`) e possuir healthcheck ativo.
@@ -39,9 +39,10 @@ Repositório Oficial: `/home/pye/Projetos/notivotombe`
 ### 3.2 Gestão de Mídias e Armazenamento Efêmero
 - **Volume Local:** Arquivos de mídia ficam em volume Docker local dedicado (`media:/data/media`), particionados por sala: `/data/media/rooms/<room_id>/<uuid>.<ext>`.
 - **Nomenclatura Defensiva:** O nome original do arquivo é descartado; salva-se apenas com `UUIDv4`, prevenindo directory traversal e colisão.
-- **Limites Rígidos de Upload:**
-  - Fotos: máximo de **5 MB**.
-  - Vídeos: máximo de **50 MB** (streaming com suporte a `Accept-Ranges` e código HTTP 206).
+- **Limites de Upload (variáveis de ambiente):**
+  - Fotos: `MAX_PHOTO_MB`, padrão **10 MB**.
+  - Vídeos: `MAX_VIDEO_MB`, padrão **100 MB** (streaming com suporte a `Accept-Ranges` e código HTTP 206).
+  - O navegador comprime a foto para JPEG e transcodifica todo vídeo para MP4 antes do envio. O backend aplica o teto sobre o arquivo já comprimido.
 - **Validação de Magic Bytes:** Obrigatório validar os bytes mágicos do cabeçalho binário via biblioteca `file-type`. Extensões e MIME types enviados pelo cliente são considerados não-confiáveis.
 - **Expurgo Automático de 24h:** O `PurgeScheduler` roda a cada hora expurgando fisicamente as pastas de mídia e registros de salas inativas após 24h.
 

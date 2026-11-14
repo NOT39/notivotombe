@@ -9,6 +9,7 @@ import { Request } from 'express';
 import { DatabaseService } from '../database/database.service';
 import { AuthService } from '../auth/auth.service';
 import { SessionPayload, AUTH_COOKIE_NAME } from '../common/types';
+import { RoomEventBus } from '../sse/room-event.bus';
 
 export const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,6 +19,7 @@ export class ChallengesService {
   constructor(
     private readonly db: DatabaseService,
     private readonly authService: AuthService,
+    private readonly events: RoomEventBus,
   ) {}
 
   /**
@@ -109,6 +111,8 @@ export class ChallengesService {
       [room.id, trimmedTitle, order],
     );
 
+    this.events.publish('section:created', room.id, { sectionId: rows[0].id });
+
     return { section: rows[0] };
   }
 
@@ -137,6 +141,8 @@ export class ChallengesService {
     if (delRes.rows.length === 0) {
       throw new NotFoundException('Seção não encontrada para remoção.');
     }
+
+    this.events.publish('section:deleted', room.id, { sectionId });
 
     return { message: 'Seção removida com sucesso.' };
   }
@@ -306,6 +312,10 @@ export class ChallengesService {
       ],
     );
 
+    this.events.publish('challenge:created', room.id, {
+      challengeId: rows[0].id,
+    });
+
     return { challenge: rows[0] };
   }
 
@@ -334,6 +344,11 @@ export class ChallengesService {
     if (delRes.rows.length === 0) {
       throw new NotFoundException('Desafio não encontrado para remoção.');
     }
+
+    this.events.publish('challenge:updated', room.id, {
+      challengeId,
+      action: 'deleted',
+    });
 
     return { message: 'Desafio removido com sucesso.' };
   }
@@ -407,6 +422,11 @@ export class ChallengesService {
 
       await client.query('COMMIT');
 
+      this.events.publish('challenge:updated', room.id, {
+        challengeId,
+        action: 'released',
+      });
+
       return {
         message: 'Reserva do desafio liberada com sucesso.',
       };
@@ -464,6 +484,12 @@ export class ChallengesService {
         unblocked: false,
       };
     }
+
+    this.events.publish('challenge:updated', room.id, {
+      challengeId,
+      action: 'unlocked',
+      userId: targetUserId,
+    });
 
     return {
       message:

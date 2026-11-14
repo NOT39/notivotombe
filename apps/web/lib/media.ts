@@ -1,8 +1,8 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB (D-05)
-export const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB (D-05)
+export const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // padrão de MAX_PHOTO_MB
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // padrão de MAX_VIDEO_MB
 
 export const ALLOWED_IMAGE_MIMES = [
   'image/jpeg',
@@ -13,6 +13,7 @@ export const ALLOWED_IMAGE_MIMES = [
 export const ALLOWED_VIDEO_MIMES = [
   'video/mp4',
   'video/webm',
+  'video/quicktime',
 ] as const;
 
 export const ALLOWED_MIMES = [

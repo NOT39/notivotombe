@@ -14,7 +14,9 @@ import {
   Trash2,
   AlertTriangle,
   Play,
+  Download,
 } from 'lucide-react';
+import { buildDownloadUrl } from '@/lib/media-url';
 import {
   Section,
   ChallengeWithDetails,
@@ -29,7 +31,6 @@ interface SacrificeTablePanelProps {
   challenges: ChallengeWithDetails[];
   pendingSubmissions: PendingSubmission[];
   onRefresh: () => void;
-  onEmitStateChange?: (payload?: any) => void;
 }
 
 export function SacrificeTablePanel({
@@ -39,7 +40,6 @@ export function SacrificeTablePanel({
   challenges,
   pendingSubmissions = [],
   onRefresh,
-  onEmitStateChange,
 }: SacrificeTablePanelProps) {
   const [activeTab, setActiveTab] = useState<'QUEUE' | 'ARCHITECT'>('QUEUE');
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -86,7 +86,6 @@ export function SacrificeTablePanel({
       } else {
         setRejectingId(null);
         setRejectionReason('');
-        onEmitStateChange?.({ type: 'submission:reviewed', submissionId, action });
         onRefresh();
       }
     } catch {
@@ -116,7 +115,6 @@ export function SacrificeTablePanel({
         alert(data.error || 'Falha ao erguer seção.');
       } else {
         setSectionTitle('');
-        onEmitStateChange?.({ type: 'section:created' });
         onRefresh();
       }
     } catch {
@@ -137,7 +135,6 @@ export function SacrificeTablePanel({
         method: 'DELETE',
       });
       if (res.ok) {
-        onEmitStateChange?.({ type: 'section:deleted', sectionId });
         onRefresh();
       } else {
         const data = await res.json().catch(() => ({}));
@@ -174,7 +171,6 @@ export function SacrificeTablePanel({
         setChDesc('');
         setChReward('');
         setOpenSectionFormId(null);
-        onEmitStateChange?.({ type: 'challenge:created' });
         onRefresh();
       }
     } catch {
@@ -193,7 +189,6 @@ export function SacrificeTablePanel({
         method: 'DELETE',
       });
       if (res.ok) {
-        onEmitStateChange?.({ type: 'challenge:updated', challengeId, action: 'deleted' });
         onRefresh();
       } else {
         const data = await res.json().catch(() => ({}));
@@ -308,37 +303,48 @@ export function SacrificeTablePanel({
 
                       {/* Mídia da Prova */}
                       {sub.media_path && (
-                        <div className="relative overflow-hidden border border-intention-deep/70 bg-charcoal h-36 group">
-                          {isVideo ? (
-                            <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-void/80 text-bone-aged">
-                              <Play className="w-8 h-8 text-intention-arterial" />
-                              <span className="text-[10px] font-mono">Vídeo Comprobatório</span>
-                              <a
-                                href={sub.media_path}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-[11px] text-intention-flesh underline hover:text-bone-aged"
-                              >
-                                Reproduzir em Nova Aba
-                              </a>
-                            </div>
-                          ) : (
-                            <>
-                              <img
-                                src={sub.media_path}
-                                alt={`Prova de ${sub.username}`}
-                                className="w-full h-full object-cover"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setExpandedMediaUrl(sub.media_path)}
-                                className="absolute inset-0 bg-void/60 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-bone-aged transition"
-                              >
-                                <ImageIcon className="w-4 h-4 text-intention-arterial" />
-                                Expandir Imagem
-                              </button>
-                            </>
-                          )}
+                        <div className="space-y-2">
+                          <div className="relative overflow-hidden border border-intention-deep/70 bg-charcoal h-36 group">
+                            {isVideo ? (
+                              <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-void/80 text-bone-aged">
+                                <Play className="w-8 h-8 text-intention-arterial" />
+                                <span className="text-[10px] font-mono">Vídeo Comprobatório</span>
+                                <a
+                                  href={sub.media_path}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-[11px] text-intention-flesh underline hover:text-bone-aged"
+                                >
+                                  Reproduzir em Nova Aba
+                                </a>
+                              </div>
+                            ) : (
+                              <>
+                                <img
+                                  src={sub.media_path}
+                                  alt={`Prova de ${sub.username}`}
+                                  className="w-full h-full object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedMediaUrl(sub.media_path)}
+                                  className="absolute inset-0 bg-void/60 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-bone-aged transition"
+                                >
+                                  <ImageIcon className="w-4 h-4 text-intention-arterial" />
+                                  Expandir Imagem
+                                </button>
+                              </>
+                            )}
+                          </div>
+
+                          <a
+                            href={buildDownloadUrl(sub.media_path)}
+                            download
+                            className="w-full min-h-[40px] py-1.5 px-3 visceral-btn-secondary text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition"
+                          >
+                            <Download className="w-3.5 h-3.5 text-intention-arterial shrink-0" />
+                            <span>{isVideo ? 'Baixar Vídeo' : 'Baixar Foto'}</span>
+                          </a>
                         </div>
                       )}
 
@@ -622,19 +628,34 @@ export function SacrificeTablePanel({
           onClick={() => setExpandedMediaUrl(null)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-void/90 backdrop-blur-md cursor-pointer animate-in fade-in duration-150"
         >
-          <div className="relative max-w-2xl max-h-[90vh] overflow-hidden border-2 border-intention-crimson">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-2xl max-h-[90vh] overflow-hidden border-2 border-intention-crimson bg-void cursor-default"
+          >
             <img
               src={expandedMediaUrl}
               alt="Mídia Comprobatória"
-              className="w-full h-full object-contain"
+              className="w-full h-full object-contain max-h-[calc(90vh-3.5rem)]"
             />
-            <button
-              type="button"
-              onClick={() => setExpandedMediaUrl(null)}
-              className="absolute top-2 right-2 p-1.5 bg-void text-bone-aged border border-intention-crimson"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="absolute top-2 right-2 flex items-center gap-2">
+              <a
+                href={buildDownloadUrl(expandedMediaUrl)}
+                download
+                onClick={(e) => e.stopPropagation()}
+                className="min-h-[36px] px-3 py-1.5 bg-void/95 hover:bg-charcoal text-bone-aged border border-intention-crimson text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition"
+              >
+                <Download className="w-4 h-4 text-intention-arterial" />
+                <span>Baixar Imagem</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setExpandedMediaUrl(null)}
+                aria-label="Fechar imagem"
+                className="min-h-[36px] min-w-[36px] p-1.5 bg-void/95 hover:bg-charcoal text-bone-aged border border-intention-crimson flex items-center justify-center transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
         </div>
       )}

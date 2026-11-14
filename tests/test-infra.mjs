@@ -34,6 +34,10 @@ async function runInfraTests() {
   for (const srv of requiredServices) {
     assert.ok(composeContent.includes(srv), `docker-compose.yml deve conter o serviço ${srv}`);
   }
+  assert.ok(
+    !/^name:\s*notivotombe\b/m.test(composeContent),
+    'docker-compose.yml não deve fixar name: notivotombe no topo para não colidir com COMPOSE_PROJECT_NAME do Coolify',
+  );
 
   // Serviços legados devem estar removidos da topologia
   assert.ok(
@@ -86,6 +90,14 @@ async function runInfraTests() {
     composeContent.includes('BACKEND_URL: ${BACKEND_URL:-http://backend:3001}'),
     'Serviço web deve injetar BACKEND_URL',
   );
+  assert.ok(
+    /web:[\s\S]*?PORT:\s*"3000"/.test(composeContent),
+    'Serviço web deve fixar PORT: "3000"',
+  );
+  assert.ok(
+    /web:[\s\S]*?HOSTNAME:\s*"0\.0\.0\.0"/.test(composeContent),
+    'Serviço web deve fixar HOSTNAME: "0.0.0.0"',
+  );
 
   // 4. Auditoria do banco de dados (db)
   console.log('[Test DEVOPS-01] 4. Validando banco de dados PostgreSQL 16...');
@@ -108,21 +120,48 @@ async function runInfraTests() {
     composeContent.includes('traefik.enable=true'),
     'Compose deve habilitar labels do Traefik para deploy no Coolify',
   );
-  assert.ok(
-    composeContent.includes('traefik.http.routers.backend.rule='),
-    'Traefik deve conter router dedicado para o backend',
+  const dockerNetworkMatches = composeContent.match(/traefik\.docker\.network=\$\{COOLIFY_NETWORK:-coolify\}/g) || [];
+  assert.strictEqual(
+    dockerNetworkMatches.length,
+    2,
+    'backend e web devem declarar traefik.docker.network=${COOLIFY_NETWORK:-coolify}',
   );
   assert.ok(
-    composeContent.includes('PathPrefix(`/api`)') && composeContent.includes('PathPrefix(`/socket.io`)'),
-    'Router do backend no Traefik deve interceptar /api e /socket.io com WebSocket',
+    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.rule='),
+    'Traefik deve conter router HTTPS parametrizado para o backend',
   );
   assert.ok(
-    composeContent.includes('traefik.http.routers.backend.priority=100'),
+    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-http.rule='),
+    'Traefik deve conter router HTTP parametrizado para o backend',
+  );
+  assert.ok(
+    composeContent.includes('PathPrefix(`/api`)') && !composeContent.includes('PathPrefix(`/socket.io`)'),
+    'Router do backend no Traefik deve interceptar /api e não expor /socket.io',
+  );
+  assert.ok(
+    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.priority=100'),
     'Router do backend deve ter prioridade alta (100) sobre o frontend',
   );
   assert.ok(
-    composeContent.includes('traefik.http.routers.web.rule='),
-    'Traefik deve conter router para o serviço web',
+    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.rule='),
+    'Traefik deve conter router HTTPS parametrizado para o serviço web',
+  );
+  assert.ok(
+    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web-http.rule='),
+    'Traefik deve conter router HTTP parametrizado para o serviço web',
+  );
+  assert.ok(
+    !composeContent.includes('entrypoints=http,https'),
+    'Traefik deve separar routers HTTP e HTTPS (sem entrypoints=http,https combinado com tls=true)',
+  );
+  assert.ok(
+    composeContent.includes('redirectscheme.scheme=https') &&
+      composeContent.includes('redirectscheme.permanent=true'),
+    'Routers HTTP devem redirecionar permanentemente para HTTPS via redirectscheme',
+  );
+  assert.ok(
+    composeContent.includes('Host(`${DOMAIN:-${SERVICE_FQDN_WEB:-localhost}}`)'),
+    'Regras Host do Traefik devem suportar DOMAIN com fallback para SERVICE_FQDN_WEB e localhost',
   );
 
   const securityHeaderDirectives = [
@@ -160,6 +199,10 @@ async function runInfraTests() {
     'Dockerfile raiz (web) deve configurar USER node no estágio final de execução',
   );
   assert.ok(
+    /ENV\s+NODE_ENV=production[\s\S]*?RUN\s+npm\s+--workspace=apps\/web\s+run\s+build/.test(rootDocker),
+    'Dockerfile raiz (builder) deve fixar ENV NODE_ENV=production antes do build do Next.js',
+  );
+  assert.ok(
     /chown.*node:node/.test(rootDocker),
     'Dockerfile raiz (web) deve ajustar permissões de diretórios para o usuário node',
   );
@@ -182,6 +225,18 @@ async function runInfraTests() {
   assert.ok(envExample.includes('DOMAIN='), 'Deve listar DOMAIN');
   assert.ok(envExample.includes('INTERNAL_API_URL='), 'Deve listar INTERNAL_API_URL');
   assert.ok(envExample.includes('BACKEND_URL='), 'Deve listar BACKEND_URL');
+  assert.ok(
+    envExample.includes('PURGE_INTERVAL_MINUTES='),
+    '.env.example deve documentar PURGE_INTERVAL_MINUTES',
+  );
+  assert.ok(
+    envExample.includes('COOLIFY_NETWORK='),
+    '.env.example deve documentar COOLIFY_NETWORK',
+  );
+  assert.ok(
+    !envExample.includes('PURGE_CRON_INTERVAL'),
+    'A variável descontinuada PURGE_CRON_INTERVAL não deve mais aparecer no .env.example',
+  );
 
   // 8. Auditoria do .gitignore
   console.log('[Test DEVOPS-01] 8. Validando regras do .gitignore...');
@@ -198,6 +253,70 @@ async function runInfraTests() {
   assert.ok(coolifyMd.includes('docker-compose.yml'), 'COOLIFY.md deve referenciar o docker-compose.yml');
   assert.ok(coolifyMd.includes('AUTH_SECRET'), 'COOLIFY.md deve listar as variáveis requeridas');
   assert.ok(coolifyMd.includes('Traefik'), 'COOLIFY.md deve explicar o roteamento via Traefik');
+  assert.ok(coolifyMd.includes('Runtime only'), 'COOLIFY.md deve orientar configurar NODE_ENV como Runtime only');
+  assert.ok(coolifyMd.includes('NODE_ENV'), 'COOLIFY.md deve documentar o comportamento de NODE_ENV no build');
+  assert.ok(
+    coolifyMd.includes('Connect To Predefined Network'),
+    'COOLIFY.md deve documentar Connect To Predefined Network',
+  );
+  assert.ok(
+    coolifyMd.includes('traefik.docker.network'),
+    'COOLIFY.md deve mencionar traefik.docker.network',
+  );
+  assert.ok(
+    coolifyMd.includes('504 Gateway Timeout'),
+    'COOLIFY.md deve documentar o troubleshooting de 504 Gateway Timeout',
+  );
+  assert.ok(
+    coolifyMd.includes('PURGE_INTERVAL_MINUTES'),
+    'COOLIFY.md deve documentar PURGE_INTERVAL_MINUTES',
+  );
+  assert.ok(
+    coolifyMd.includes('PURGE_CRON_INTERVAL'),
+    'COOLIFY.md deve registrar a descontinuação de PURGE_CRON_INTERVAL',
+  );
+  assert.ok(
+    composeContent.includes('PURGE_INTERVAL_MINUTES'),
+    'docker-compose.yml deve repassar PURGE_INTERVAL_MINUTES ao backend',
+  );
+  assert.ok(
+    envExample.includes('MAX_PHOTO_MB='),
+    '.env.example deve documentar MAX_PHOTO_MB',
+  );
+  assert.ok(
+    envExample.includes('MAX_VIDEO_MB='),
+    '.env.example deve documentar MAX_VIDEO_MB',
+  );
+  assert.ok(
+    coolifyMd.includes('MAX_PHOTO_MB'),
+    'COOLIFY.md deve documentar MAX_PHOTO_MB',
+  );
+  assert.ok(
+    coolifyMd.includes('MAX_VIDEO_MB'),
+    'COOLIFY.md deve documentar MAX_VIDEO_MB',
+  );
+  assert.ok(
+    composeContent.includes('MAX_PHOTO_MB'),
+    'docker-compose.yml deve repassar MAX_PHOTO_MB ao backend',
+  );
+  assert.ok(
+    composeContent.includes('MAX_VIDEO_MB'),
+    'docker-compose.yml deve repassar MAX_VIDEO_MB ao backend',
+  );
+
+  // 9.1 Auditoria de .dockerignore
+  console.log('[Test DEVOPS] 9.1. Validando arquivos .dockerignore...');
+  const rootDockerignorePath = join(rootDir, '.dockerignore');
+  const backendDockerignorePath = join(rootDir, 'apps', 'backend', '.dockerignore');
+  assert.ok(existsSync(rootDockerignorePath), '.dockerignore raiz deve existir');
+  assert.ok(existsSync(backendDockerignorePath), 'apps/backend/.dockerignore deve existir');
+  const rootDockerignore = readFileSync(rootDockerignorePath, 'utf8');
+  assert.ok(rootDockerignore.includes('node_modules'), '.dockerignore raiz deve ignorar node_modules');
+  assert.ok(rootDockerignore.includes('.next'), '.dockerignore raiz deve ignorar .next');
+  assert.ok(
+    !existsSync(join(rootDir, 'apps', 'web', 'public', 'ffmpeg')),
+    'apps/web/public/ffmpeg não deve existir (binários WASM do FFmpeg removidos)',
+  );
 
   // 10. Auditoria de Segregação de Testes (REORG-02)
   console.log('[Test REORG-02] 10. Validando segregação entre scripts/ e tests/...');
@@ -208,6 +327,30 @@ async function runInfraTests() {
   assert.ok(existsSync(join(scriptsDirPath, 'migrate.mjs')), 'scripts/migrate.mjs deve existir');
   assert.ok(!existsSync(join(scriptsDirPath, 'test-infra.mjs')), 'scripts/test-infra.mjs não deve existir em scripts/');
   assert.ok(existsSync(join(testsDirPath, 'test-infra.mjs')), 'tests/test-infra.mjs deve existir em tests/');
+
+  // 11. Pin local do Node via .nvmrc
+  console.log('[Test DEVOPS] 11. Validando .nvmrc alinhado ao Node 20 do CI e dos Dockerfiles...');
+  const nvmrcPath = join(rootDir, '.nvmrc');
+  const ciPath = join(rootDir, '.github', 'workflows', 'ci.yml');
+  assert.ok(existsSync(nvmrcPath), '.nvmrc deve existir na raiz');
+  const nvmrc = readFileSync(nvmrcPath, 'utf8').trim();
+  assert.strictEqual(nvmrc, '20', '.nvmrc deve conter apenas a linha 20');
+  const ci = readFileSync(ciPath, 'utf8');
+  assert.match(
+    ci,
+    /node-version:\s*20\b/,
+    'CI deve usar node-version 20, o mesmo major do .nvmrc',
+  );
+  assert.match(
+    rootDocker,
+    /FROM\s+node:20-alpine/,
+    'Dockerfile raiz deve usar node:20-alpine, o mesmo major do .nvmrc',
+  );
+  assert.match(
+    backendDocker,
+    /FROM\s+node:20-alpine/,
+    'Dockerfile do backend deve usar node:20-alpine, o mesmo major do .nvmrc',
+  );
 
   console.log('✅ AUDITORIA DE INFRAESTRUTURA E DOCKER COMPOSE COOLIFY CONCLUÍDA COM 100% DE SUCESSO!');
 }

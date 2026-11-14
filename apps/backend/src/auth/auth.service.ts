@@ -7,28 +7,20 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
-import { SignJWT, jwtVerify } from 'jose';
+import { SignJWT } from 'jose';
 import { DatabaseService } from '../database/database.service';
 import { SessionPayload, UserRole } from '../common/types';
+import { decodeSessionToken, getAuthSecretKey } from '../common/session-token';
+import { RoomEventBus } from '../sse/room-event.bus';
+import { SseConnectionRegistry } from '../sse/sse-connection.registry';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly db: DatabaseService) {}
-
-  private getAuthSecretKey(): Uint8Array {
-    const secret = process.env.AUTH_SECRET;
-    if (!secret || secret.length < 32) {
-      if (process.env.NODE_ENV === 'production') {
-        throw new Error(
-          'AUTH_SECRET deve estar configurado com pelo menos 32 caracteres em produção.',
-        );
-      }
-      return new TextEncoder().encode(
-        'chave-padrao-de-desenvolvimento-notivotombe-32chars',
-      );
-    }
-    return new TextEncoder().encode(secret);
-  }
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly events: RoomEventBus,
+    private readonly registry: SseConnectionRegistry,
+  ) {}
 
   async hashPassword(plainText: string): Promise<string> {
     return argon2.hash(plainText, {
@@ -48,7 +40,7 @@ export class AuthService {
   }
 
   async signSessionToken(payload: SessionPayload): Promise<string> {
-    const key = this.getAuthSecretKey();
+    const key = getAuthSecretKey();
     return new SignJWT({ ...payload })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
@@ -58,11 +50,7 @@ export class AuthService {
 
   async verifySessionToken(token: string): Promise<SessionPayload | null> {
     try {
-      const key = this.getAuthSecretKey();
-      const { payload } = await jwtVerify(token, key, {
-        algorithms: ['HS256'],
-      });
-      return payload as unknown as SessionPayload;
+      return await decodeSessionToken(token);
     } catch {
       return null;
     }
@@ -288,6 +276,23 @@ export class AuthService {
       }
 
       await client.query('COMMIT');
+
+      this.registry.updateRole(room.id, user.id, user.role);
+      this.events.publish('player:joined', room.id, {
+        userId: user.id,
+        username: user.username,
+        role: user.role,
+      });
+      if (
+        existingUserRes.rows.length > 0 &&
+        existingUserRes.rows[0].role !== user.role
+      ) {
+        this.events.publish(
+          'room:presence',
+          room.id,
+          this.registry.listPresence(room.id),
+        );
+      }
 
       const token = await this.signSessionToken({
         userId: user.id,

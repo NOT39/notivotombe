@@ -13,9 +13,12 @@ import { randomUUID } from 'node:crypto';
 import { Response } from 'express';
 import { DatabaseService } from '../database/database.service';
 import { SessionPayload } from '../common/types';
-
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB (D-05)
-export const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB (D-05)
+import {
+  globalLimitViolation,
+  photoLimitViolation,
+  resolveMediaLimits,
+  videoLimitViolation,
+} from './media-limits';
 
 export const ALLOWED_IMAGE_MIMES = [
   'image/jpeg',
@@ -26,13 +29,28 @@ export const ALLOWED_IMAGE_MIMES = [
 export const ALLOWED_VIDEO_MIMES = [
   'video/mp4',
   'video/webm',
+  'video/quicktime',
 ] as const;
 
 export const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const SAFE_FILENAME_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|webp|mp4|webm)$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|webp|mp4|webm|mov)$/i;
+
+export const MEDIA_PATH_REGEX =
+  /^\/api\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp|mp4|webm|mov))$/i;
+
+function sanitizeSlug(value: string, fallback: string, maxLen = 32): string {
+  const normalized = (value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, maxLen);
+  return normalized || fallback;
+}
 
 const EXT_MIME_MAP: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -41,6 +59,7 @@ const EXT_MIME_MAP: Record<string, string> = {
   '.webp': 'image/webp',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
 };
 
 export function getMediaDir(): string {
@@ -105,10 +124,10 @@ export class MediaService {
       throw new BadRequestException('Arquivo vazio não permitido.');
     }
 
-    if (buffer.length > MAX_VIDEO_BYTES) {
-      throw new PayloadTooLargeException(
-        'O arquivo excede o limite máximo global de 50 MB.',
-      );
+    const limits = resolveMediaLimits(process.env);
+    const globalViolation = globalLimitViolation(buffer.length, limits);
+    if (globalViolation) {
+      throw new PayloadTooLargeException(globalViolation);
     }
 
     const room = await this.getValidRoom(roomCode);
@@ -130,20 +149,22 @@ export class MediaService {
 
     if (!isImage && !isVideo) {
       throw new UnsupportedMediaTypeException(
-        `Tipo de mídia (${detected.mime}) não permitido. Apenas JPEG, PNG, WebP, MP4 e WebM são aceitos.`,
+        `Tipo de mídia (${detected.mime}) não permitido. Apenas JPEG, PNG, WebP, MP4, WebM e MOV são aceitos.`,
       );
     }
 
-    if (isImage && buffer.length > MAX_PHOTO_BYTES) {
-      throw new PayloadTooLargeException(
-        'Fotos não podem exceder o teto de 5 MB (D-05).',
-      );
+    if (isImage) {
+      const photoViolation = photoLimitViolation(buffer.length, limits);
+      if (photoViolation) {
+        throw new PayloadTooLargeException(photoViolation);
+      }
     }
 
-    if (isVideo && buffer.length > MAX_VIDEO_BYTES) {
-      throw new PayloadTooLargeException(
-        'Vídeos não podem exceder o teto de 50 MB (D-05).',
-      );
+    if (isVideo) {
+      const videoViolation = videoLimitViolation(buffer.length, limits);
+      if (videoViolation) {
+        throw new PayloadTooLargeException(videoViolation);
+      }
     }
 
     const filename = `${randomUUID()}.${detected.ext}`;
@@ -172,6 +193,7 @@ export class MediaService {
     session: SessionPayload,
     rangeHeader: string | undefined,
     res: Response,
+    download?: string,
   ) {
     if (!roomId || !UUID_REGEX.test(roomId)) {
       throw new BadRequestException('Identificador de câmara inválido.');
@@ -183,24 +205,38 @@ export class MediaService {
       );
     }
 
+    const isDownload = download === '1' || download === 'true';
+
     if (session.roomId !== roomId) {
       throw new ForbiddenException(
         'Acesso negado: a mídia não pertence à sua câmara ritual.',
       );
     }
 
-    const roomMediaDir = path.join(getMediaDir(), 'rooms', roomId);
-    const safeFilePath = path.join(roomMediaDir, filename);
+    if (isDownload && session.role !== 'admin' && session.role !== 'moderator') {
+      throw new ForbiddenException(
+        'Apenas Mestres e Moderadores podem baixar provas individualmente.',
+      );
+    }
 
-    if (!safeFilePath.startsWith(roomMediaDir)) {
+    const resolvedRoomDir = path.resolve(getMediaDir(), 'rooms', roomId);
+    const resolvedFilePath = path.resolve(resolvedRoomDir, filename);
+
+    if (!resolvedFilePath.startsWith(resolvedRoomDir + path.sep)) {
       throw new ForbiddenException('Acesso ilegal detectado.');
     }
 
-    if (!fs.existsSync(safeFilePath)) {
+    let stat: fs.Stats;
+    try {
+      stat = await fs.promises.lstat(resolvedFilePath);
+    } catch {
       throw new NotFoundException('Mídia não encontrada.');
     }
 
-    const stat = await fs.promises.stat(safeFilePath);
+    if (!stat.isFile() || stat.isSymbolicLink()) {
+      throw new ForbiddenException('Acesso ilegal detectado.');
+    }
+
     const fileSize = stat.size;
     const ext = path.extname(filename).toLowerCase();
     const contentType = EXT_MIME_MAP[ext] || 'application/octet-stream';
@@ -208,6 +244,30 @@ export class MediaService {
     res.setHeader('Content-Type', contentType);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'");
+
+    const pipeStreamWithErrorHandling = (stream: fs.ReadStream) => {
+      stream.on('error', () => {
+        if (!res.headersSent) {
+          res.status(500).end();
+        } else {
+          res.destroy();
+        }
+      });
+      return stream.pipe(res);
+    };
+
+    if (isDownload) {
+      const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="prova-${safeName}"`,
+      );
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.status(200);
+      res.setHeader('Content-Length', fileSize);
+      return pipeStreamWithErrorHandling(fs.createReadStream(resolvedFilePath));
+    }
+
     res.setHeader('Cache-Control', 'private, max-age=86400');
     res.setHeader('Accept-Ranges', 'bytes');
 
@@ -227,13 +287,191 @@ export class MediaService {
       res.setHeader('Content-Range', `bytes ${start}-${end}/${fileSize}`);
       res.setHeader('Content-Length', chunkSize);
 
-      const stream = fs.createReadStream(safeFilePath, { start, end });
-      return stream.pipe(res);
+      return pipeStreamWithErrorHandling(
+        fs.createReadStream(resolvedFilePath, { start, end }),
+      );
     } else {
       res.status(200);
       res.setHeader('Content-Length', fileSize);
-      const stream = fs.createReadStream(safeFilePath);
-      return stream.pipe(res);
+      return pipeStreamWithErrorHandling(fs.createReadStream(resolvedFilePath));
     }
+  }
+
+  private async resolveRoomMediaFiles(roomId: string) {
+    const { rows } = await this.db.query(
+      `SELECT s.id, s.media_path, s.status, s.created_at,
+              u.username,
+              c.title AS challenge_title
+         FROM submissions s
+         JOIN room_users u ON u.id = s.user_id
+         JOIN challenges c ON c.id = s.challenge_id
+        WHERE s.room_id = $1
+          AND s.proof_type = 'media'
+          AND s.media_path IS NOT NULL
+        ORDER BY s.created_at ASC`,
+      [roomId],
+    );
+
+    const resolvedRoomDir = path.resolve(getMediaDir(), 'rooms', roomId);
+    const validFiles: Array<{
+      filePath: string;
+      size: number;
+      entryName: string;
+    }> = [];
+    let totalBytes = 0;
+    let missingFilesCount = 0;
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const match =
+        typeof row.media_path === 'string'
+          ? MEDIA_PATH_REGEX.exec(row.media_path.trim())
+          : null;
+
+      if (!match || match[1].toLowerCase() !== roomId.toLowerCase()) {
+        missingFilesCount++;
+        continue;
+      }
+
+      const filename = match[2];
+      const resolvedFilePath = path.resolve(resolvedRoomDir, filename);
+
+      if (!resolvedFilePath.startsWith(resolvedRoomDir + path.sep)) {
+        missingFilesCount++;
+        continue;
+      }
+
+      let stat: fs.Stats;
+      try {
+        stat = await fs.promises.lstat(resolvedFilePath);
+      } catch {
+        missingFilesCount++;
+        continue;
+      }
+
+      if (!stat.isFile() || stat.isSymbolicLink()) {
+        missingFilesCount++;
+        continue;
+      }
+
+      const idx = String(validFiles.length + 1).padStart(3, '0');
+      const challengeSlug = sanitizeSlug(row.challenge_title, 'desafio');
+      const usernameSlug = sanitizeSlug(row.username, 'iniciado');
+      const statusSlug = sanitizeSlug(row.status, 'pendente', 16);
+      const shortId = String(row.id || '')
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .slice(0, 8) || idx;
+      const ext = path.extname(filename).toLowerCase();
+      const rawEntry = `${idx}_${challengeSlug}_${usernameSlug}_${statusSlug}_${shortId}${ext}`;
+      const entryName = rawEntry.replace(/[^a-zA-Z0-9._-]/g, '_');
+
+      validFiles.push({
+        filePath: resolvedFilePath,
+        size: stat.size,
+        entryName,
+      });
+      totalBytes += stat.size;
+    }
+
+    return { validFiles, totalBytes, missingFilesCount };
+  }
+
+  async getRoomMediaSummary(roomCode: string, session: SessionPayload) {
+    const room = await this.getValidRoom(roomCode);
+
+    if (session.roomId !== room.id || session.role !== 'admin') {
+      throw new ForbiddenException(
+        'Apenas o Mestre da câmara pode consultar o resumo de mídias.',
+      );
+    }
+
+    const { validFiles, totalBytes, missingFilesCount } =
+      await this.resolveRoomMediaFiles(room.id);
+
+    return {
+      hasMedia: validFiles.length > 0,
+      fileCount: validFiles.length,
+      totalBytes,
+      missingFilesCount,
+    };
+  }
+
+  async downloadAllRoomMedia(
+    roomCode: string,
+    session: SessionPayload,
+    res: Response,
+  ) {
+    const room = await this.getValidRoom(roomCode);
+
+    if (session.roomId !== room.id || session.role !== 'admin') {
+      throw new ForbiddenException(
+        'Apenas o Mestre da câmara pode baixar todas as mídias.',
+      );
+    }
+
+    const { validFiles } = await this.resolveRoomMediaFiles(room.id);
+
+    if (validFiles.length === 0) {
+      throw new NotFoundException(
+        'Nenhuma mídia submetida encontrada nesta câmara para download.',
+      );
+    }
+
+    const safeRoomCode = String(room.code || 'CAMARA').replace(
+      /[^a-zA-Z0-9._-]/g,
+      '_',
+    );
+
+    res.status(200);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="notivotombe-${safeRoomCode}-midias.zip"`,
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'");
+    res.setHeader('Cache-Control', 'private, no-store');
+
+    const { ZipArchive } = await (Function(
+      'return import("archiver")',
+    )() as Promise<typeof import('archiver')>);
+    const archive = new ZipArchive({ store: true });
+    let archiveFinalized = false;
+
+    archive.on('end', () => {
+      archiveFinalized = true;
+    });
+
+    archive.on('warning', (err) => {
+      if (err.code !== 'ENOENT') {
+        if (!res.headersSent) {
+          res.status(500).end();
+        } else {
+          res.destroy(err);
+        }
+      }
+    });
+
+    archive.on('error', (err) => {
+      if (!res.headersSent) {
+        res.status(500).json({ message: 'Falha ao gerar arquivo ZIP.' });
+      } else {
+        res.destroy(err);
+      }
+    });
+
+    res.on('close', () => {
+      if (!archiveFinalized && !res.writableEnded) {
+        archive.abort();
+      }
+    });
+
+    archive.pipe(res);
+
+    for (const file of validFiles) {
+      archive.file(file.filePath, { name: file.entryName });
+    }
+
+    await archive.finalize();
   }
 }

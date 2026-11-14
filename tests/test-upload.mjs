@@ -2,7 +2,7 @@
  * Teste unitário e de integração para a Tarefa BE-07:
  * - Validação estrita de magic bytes (file-type)
  * - Rejeição de extensões forjadas (ex: .exe renomeado para .png)
- * - Verificação de limites de tamanho (5MB para fotos, 50MB para vídeos - D-05)
+ * - Verificação de limites de tamanho (padrão 10MB para fotos, 100MB para vídeos)
  * - Nomenclatura imprevisível baseada em UUID e isolamento por câmara
  * - Cabeçalhos defensivos de streaming e suporte a Range Requests (HTTP 206)
  * - Isolamento multitenant (usuário de câmara distinta não acessa mídia)
@@ -40,6 +40,14 @@ const VALID_WEBM_BUFFER = Buffer.from([
   0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81,
   0x01, 0x42, 0xf2, 0x81, 0x04, 0x42, 0xf3, 0x81, 0x08, 0x42, 0x82, 0x84,
   0x77, 0x65, 0x62, 0x6d, 0x42, 0x87, 0x81, 0x02, 0x42, 0x85, 0x81, 0x02,
+]);
+
+// Cabeçalho canônico de container QuickTime (.mov)
+const VALID_MOV_BUFFER = Buffer.from([
+  0x00, 0x00, 0x00, 0x14, 0x66, 0x74, 0x79, 0x70,
+  0x71, 0x74, 0x20, 0x20, 0x00, 0x00, 0x02, 0x00,
+  0x71, 0x74, 0x20, 0x20, 0x00, 0x00, 0x00, 0x08,
+  0x6d, 0x64, 0x61, 0x74,
 ]);
 
 async function runUploadTests() {
@@ -84,6 +92,11 @@ async function runUploadTests() {
     assert.strictEqual(detectedWebm.mime, 'video/webm');
     assert.strictEqual(detectedWebm.ext, 'webm');
 
+    const detectedMov = await fileTypeFromBuffer(VALID_MOV_BUFFER);
+    assert.ok(detectedMov, 'Deveria detectar vídeo QuickTime (.mov) válido');
+    assert.strictEqual(detectedMov.mime, 'video/quicktime');
+    assert.strictEqual(detectedMov.ext, 'mov');
+
     // 3. Teste de Rejeição de Extensão Forjada
     console.log('[Test BE-07] 2. Validando rejeição de arquivos forjados (fake .png)...');
     const detectedFakeExe = await fileTypeFromBuffer(FAKE_PNG_EXE_BUFFER);
@@ -93,16 +106,16 @@ async function runUploadTests() {
     const detectedFakeText = await fileTypeFromBuffer(FAKE_PNG_TEXT_BUFFER);
     assert.strictEqual(detectedFakeText, undefined, 'Texto plano disfarçado não deve ser aceito');
 
-    // 4. Teste de Limites de Tamanho (D-05: 5MB fotos, 50MB vídeos)
-    console.log('[Test BE-07] 3. Validando limites de tamanho de mídia (D-05)...');
-    const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
-    const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+    // 4. Teste de Limites de Tamanho (padrão: 10MB fotos, 100MB vídeos)
+    console.log('[Test BE-07] 3. Validando limites de tamanho de mídia...');
+    const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+    const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
-    const oversizedPhotoBytes = 5.2 * 1024 * 1024;
-    const oversizedVideoBytes = 52 * 1024 * 1024;
+    const oversizedPhotoBytes = 10.2 * 1024 * 1024;
+    const oversizedVideoBytes = 101 * 1024 * 1024;
 
-    assert.ok(oversizedPhotoBytes > MAX_PHOTO_BYTES, 'Foto > 5MB deve ultrapassar o teto');
-    assert.ok(oversizedVideoBytes > MAX_VIDEO_BYTES, 'Vídeo > 50MB deve ultrapassar o teto');
+    assert.ok(oversizedPhotoBytes > MAX_PHOTO_BYTES, 'Foto > 10MB deve ultrapassar o teto');
+    assert.ok(oversizedVideoBytes > MAX_VIDEO_BYTES, 'Vídeo > 100MB deve ultrapassar o teto');
 
     // 5. Teste de Armazenamento Sob Nome Imprevisível (UUID)
     console.log('[Test BE-07] 4. Validando gravação isolada sob UUID e prevenção de traversal...');

@@ -14,6 +14,7 @@ ARG INTERNAL_API_URL=http://backend:3001
 ENV INTERNAL_API_URL=$INTERNAL_API_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+ENV NODE_ENV=production
 RUN npm --workspace=apps/web run build
 
 FROM node:20-alpine AS runner

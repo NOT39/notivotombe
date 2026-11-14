@@ -18,7 +18,7 @@ O deploy é composto pelos seguintes containers na mesma rede interna (`notivoto
    - Roda como usuário sem privilégios (`node`).
    - Contexto de build em `./apps/backend`.
    - Escuta na porta interna `3001`.
-   - Traefik roteia tráfego com `PathPrefix(/api)` e `PathPrefix(/socket.io)` com prioridade elevada (`priority=100`) diretamente para o backend.
+   - Traefik roteia tráfego com `PathPrefix(/api)` — incluindo o stream SSE — com prioridade elevada (`priority=100`) diretamente para o backend.
    - Persiste fotos e vídeos de desafios no volume Docker nomeado `media`.
 
 3. **`db` (PostgreSQL 16 Alpine):**
@@ -28,7 +28,7 @@ O deploy é composto pelos seguintes containers na mesma rede interna (`notivoto
 
 4. **Consolidação Total (Realtime & Expurgo no Backend):**
    - Os antigos serviços `realtime` e `expirer` foram completamente removidos da base de código.
-   - O gateway WebSocket (`TombeGateway`) e o expurgo agendado (`PurgeScheduler`) operam nativamente dentro do NestJS no serviço `backend`.
+   - O stream SSE da sala e o expurgo agendado (`PurgeScheduler`) operam nativamente dentro do NestJS no serviço `backend`.
 
 ---
 
@@ -72,14 +72,26 @@ NODE_ENV=production
 # URLs de roteamento interno
 INTERNAL_API_URL=http://backend:3001
 BACKEND_URL=http://backend:3001
+
+# Intervalo do expurgo agendado de câmaras e mídias expiradas, em minutos inteiros (1–1440; padrão: 15)
+# Em VPS pequena, aumente para 30 ou 60 para reduzir o consumo de recursos
+PURGE_INTERVAL_MINUTES=15
+
+# Tetos de upload de foto e vídeo na comprovação, em MB inteiros (1–1024; padrões: 10 e 100)
+MAX_PHOTO_MB=10
+MAX_VIDEO_MB=100
 ```
 
-### Passo 4: Configuração de Domínio e SSL no Coolify
-1. Nas configurações do serviço `web`, adicione o seu FQDN (ex.: `https://tombe.seu-dominio.com`).
-2. O Coolify integrará automaticamente as labels Traefik para emissão e renovação automática de certificados SSL gratuitos via Let's Encrypt.
-3. Como as labels de Traefik já estão declaradas no `docker-compose.yml`:
-   - Todas as requisições para `https://tombe.seu-dominio.com/api/*` e `https://tombe.seu-dominio.com/socket.io/*` serão encaminhadas de forma transparente para o `backend`.
+> **Variável descontinuada:** `PURGE_CRON_INTERVAL` (expressão cron do expurgo) foi substituída por `PURGE_INTERVAL_MINUTES` e é **ignorada** pelo backend. Se ela ainda estiver definida no painel, remova-a e use `PURGE_INTERVAL_MINUTES` com um número inteiro de minutos (1–1440, padrão 15).
+
+### Passo 4: Configuração de Domínio, Rede Predefinida e SSL no Coolify
+1. Nas configurações da aplicação Docker Compose no Coolify, mantenha **"Connect To Predefined Network"** habilitado (necessário para anexar `web` e `backend` à rede `coolify` referenciada por `traefik.docker.network`).
+2. Defina `DOMAIN=seu-dominio.com` nas **Environment Variables** e deixe o campo **Domains** da UI do serviço `web` vazio para não gerar routers concorrentes (`http-0-*` / `https-0-*`) sobre as labels do `docker-compose.yml` (o `SERVICE_FQDN_WEB` segue suportado como fallback caso utilize o campo da UI).
+3. O Coolify integrará automaticamente as labels Traefik para emissão e renovação automática de certificados SSL gratuitos via Let's Encrypt.
+4. Como as labels de Traefik já estão declaradas no `docker-compose.yml`:
+   - Todas as requisições para `https://tombe.seu-dominio.com/api/*` serão encaminhadas de forma transparente para o `backend`.
    - O restante da aplicação será entregue pelo `web` (Next.js).
+5. Caso haja mais de um ambiente na mesma VPS (ex.: `prod` e `dev`), ajuste `PORT_WEB` e `PORT_BACKEND` em cada ambiente para evitar colisão de portas no host.
 
 ### Passo 5: Deploy
 1. Clique em **Deploy**.
@@ -102,4 +114,29 @@ Para confirmar a saúde da implantação:
    Acesse `https://tombe.seu-dominio.com` no navegador e verifique a renderização da tela de entrada / criação de sala.
 
 3. **Conexão Realtime:**
-   Ao entrar em uma sala de jogo, o badge de presença exibirá status **"Conectado"** (verde), indicando que o handshake WebSocket em `/socket.io/` foi estabelecido com sucesso através do Traefik.
+   Ao entrar em uma sala de jogo, o badge de presença exibirá status **"Sincronizado"** (verde), indicando que o stream SSE em `/api/rooms/<code>/events` foi estabelecido através do Traefik.
+
+---
+
+## 4. Boas Práticas de Build e Troubleshooting no Coolify
+
+### Configuração de `NODE_ENV` ("Runtime only")
+- No painel de **Environment Variables** do Coolify, mantenha `NODE_ENV=production` marcado exclusivamente como **"Runtime only"** (desmarque **"Available at Buildtime"**).
+- Quando marcado como build-time, o Coolify injeta `ARG NODE_ENV=...` após cada instrução `FROM` dos Dockerfiles. Caso `NODE_ENV=development` vaze para o `next build`, a geração de páginas estáticas falha.
+- Como camada adicional de resiliência, o `Dockerfile` raiz força `ENV NODE_ENV=production` na stage `builder` imediatamente antes do `npm --workspace=apps/web run build`, e o `apps/backend/Dockerfile` define `NODE_ENV` explicitamente em cada etapa de instalação, compilação e prune.
+
+### Erro `504 Gateway Timeout` no Primeiro Deploy
+Quando o container `web` já está `Ready` na porta `3000`, mas o Traefik retorna `504 Gateway Timeout`:
+1. Confirme que **"Connect To Predefined Network"** está habilitado na aplicação Compose (anexa `web` e `backend` à rede `coolify` usada por `traefik.docker.network=${COOLIFY_NETWORK:-coolify}`).
+2. Defina `DOMAIN=seu-dominio.com` nas **Environment Variables** e deixe o campo **Domains** da UI do serviço `web` vazio para evitar routers concorrentes (`http-0-*` / `https-0-*`).
+3. Caso exista resquício de deploy anterior no proxy, execute **Reload / Restart Proxy** no painel do Coolify antes do deploy.
+4. Mantenha `NODE_ENV=production` como **Runtime only** e verifique `PORT_WEB`/`PORT_BACKEND` caso existam múltiplos ambientes na mesma VPS.
+
+### Erro 404 em `/_next/static/*` ou `NS_ERROR_CORRUPTED_CONTENT`
+Esse sintoma ocorre quando o HTML de um build referencia hashes de CSS/JS de outro build (cache de proxy/CDN, múltiplos containers ativos ou cache de camada Docker desatualizado). Ao identificar 404 em `/_next/static`:
+1. Execute um **Redeploy** no Coolify marcando a opção **"Force rebuild without cache"**.
+2. Confirme que existe apenas **1 container `web`** ativo servindo a aplicação (evitando mistura de hashes entre instâncias em rolling deploy).
+3. Limpe o cache do **CDN ou proxy reverso** (caso utilize camada de cache externa à frente do Traefik).
+4. Os arquivos `.dockerignore` na raiz e em `apps/backend` garantem que diretórios locais (`node_modules`, `.next`, `dist`) não contaminem o contexto de build.
+
+> **Nota sobre `next.config.mjs` (`output: 'standalone'`):** O serviço `web` inicia via `npm --workspace=apps/web run start` (`next start`), copiando integralmente `apps/web/.next` (incluindo `.next/static`). O Next.js emite um aviso não-fatal no startup sobre `output: 'standalone'` com `next start`, mas serve os assets estáticos e rotas normalmente.

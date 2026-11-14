@@ -21,6 +21,7 @@ async function bootstrap() {
   app.enableCors({
     origin: process.env.CORS_ORIGIN || '*',
     credentials: true,
+    exposedHeaders: ['Content-Disposition'],
   });
 
   // Prefixo global unificado para todas as rotas REST

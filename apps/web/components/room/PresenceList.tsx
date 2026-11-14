@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PresenceUser } from '@/lib/socket';
+import { PresenceUser } from '@/lib/sse/types';
 import { Crown, Eye, User, Users, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface PresenceListProps {

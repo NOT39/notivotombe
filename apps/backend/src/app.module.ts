@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { ScheduleModule } from '@nestjs/schedule';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
@@ -8,12 +7,11 @@ import { UsersModule } from './users/users.module';
 import { ChallengesModule } from './challenges/challenges.module';
 import { MediaModule } from './media/media.module';
 import { SubmissionsModule } from './submissions/submissions.module';
-import { GatewayModule } from './gateway/gateway.module';
+import { SseModule } from './sse/sse.module';
 import { PurgeModule } from './purge/purge.module';
 
 @Module({
   imports: [
-    ScheduleModule.forRoot(),
     DatabaseModule,
     HealthModule,
     AuthModule,
@@ -22,7 +20,7 @@ import { PurgeModule } from './purge/purge.module';
     ChallengesModule,
     MediaModule,
     SubmissionsModule,
-    GatewayModule,
+    SseModule,
     PurgeModule,
   ],
 })

@@ -8,13 +8,17 @@ import {
 } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { SessionPayload } from '../common/types';
+import { RoomEventBus } from '../sse/room-event.bus';
 
 export const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class SubmissionsService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly events: RoomEventBus,
+  ) {}
 
   private async getValidRoom(roomCode: string) {
     const code = (roomCode || '').trim().toUpperCase();
@@ -232,9 +236,19 @@ export class SubmissionsService {
 
       await client.query('COMMIT');
 
+      const submission = insertSubRes.rows[0];
+      this.events.publish('submission:created', room.id, {
+        submissionId: submission.id,
+      });
+      this.events.publish('moderation:alert', room.id, {
+        type: 'NEW_SUBMISSION',
+        soundTrigger: 'HEARTBEAT',
+        submission,
+      });
+
       return {
         message: 'Comprovação submetida com sucesso à moderação.',
-        submission: insertSubRes.rows[0],
+        submission,
       };
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
@@ -393,6 +407,12 @@ export class SubmissionsService {
 
         await client.query('COMMIT');
 
+        this.events.publish('submission:reviewed', room.id, {
+          submissionId: submission.id,
+          action: 'approve',
+          status: 'approved',
+        });
+
         return {
           message: 'Submissão aprovada com sucesso.',
           status: 'approved',
@@ -426,6 +446,12 @@ export class SubmissionsService {
         );
 
         await client.query('COMMIT');
+
+        this.events.publish('submission:reviewed', room.id, {
+          submissionId: submission.id,
+          action: 'reject',
+          status: 'rejected',
+        });
 
         return {
           message:
