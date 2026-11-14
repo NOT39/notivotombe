@@ -4,16 +4,10 @@
  */
 import * as assert from 'node:assert';
 import {
-  DEFAULT_FALLBACK_DURATION_SECONDS,
-  DEFAULT_VIDEO_MAX_FPS,
-  DEFAULT_VIDEO_MAX_SIDE,
-  MAX_VIDEO_BITRATE,
-  MIN_VIDEO_BITRATE,
   compressToLimit,
   computeScaledDimensions,
-  computeTargetVideoBitrate,
   shouldBypassPhotoCompression,
-  shouldBypassVideoCompression,
+  validateVideoFileSize,
 } from '../apps/web/lib/compress-media.mjs';
 
 async function testFirstPassAlwaysRuns() {
@@ -111,8 +105,7 @@ async function testEncoderFailure() {
 }
 
 async function testNativeBypassAndScalingHelpers() {
-  console.log('[Test COMPRESS] 5. Bypass de foto/vídeo e cálculo de dimensões...');
-  assert.strictEqual(DEFAULT_VIDEO_MAX_SIDE, 1920);
+  console.log('[Test COMPRESS] 5. Bypass de foto e cálculo de dimensões...');
 
   const photoLimit = 10 * 1024 * 1024;
   assert.strictEqual(
@@ -151,57 +144,6 @@ async function testNativeBypassAndScalingHelpers() {
     false,
   );
 
-  const videoLimit = 100 * 1024 * 1024;
-  assert.strictEqual(
-    shouldBypassVideoCompression(
-      { size: 50 * 1024 * 1024, type: 'video/mp4', name: 'prova.mp4' },
-      videoLimit,
-    ),
-    true,
-  );
-  assert.strictEqual(
-    shouldBypassVideoCompression(
-      { size: videoLimit, type: '', name: 'prova.webm' },
-      videoLimit,
-    ),
-    true,
-  );
-  assert.strictEqual(
-    shouldBypassVideoCompression(
-      { size: videoLimit + 1, type: 'video/mp4', name: 'grande.mp4' },
-      videoLimit,
-    ),
-    false,
-  );
-  assert.strictEqual(
-    shouldBypassVideoCompression(
-      { size: 0, type: 'video/mp4', name: 'vazio.mp4' },
-      videoLimit,
-    ),
-    false,
-  );
-  assert.strictEqual(
-    shouldBypassVideoCompression(
-      { size: 1024, type: 'video/quicktime', name: 'clip.mov' },
-      videoLimit,
-    ),
-    true,
-  );
-  assert.strictEqual(
-    shouldBypassVideoCompression(
-      { size: 1024, type: '', name: 'iphone_video.mov' },
-      videoLimit,
-    ),
-    true,
-  );
-  assert.strictEqual(
-    shouldBypassVideoCompression(
-      { size: 1024, type: 'video/x-msvideo', name: 'video.avi' },
-      videoLimit,
-    ),
-    false,
-  );
-
   assert.deepStrictEqual(computeScaledDimensions(1920, 1080, 1920, true), {
     width: 1920,
     height: 1080,
@@ -222,35 +164,67 @@ async function testNativeBypassAndScalingHelpers() {
     width: 1001,
     height: 501,
   });
-  console.log('[Test COMPRESS] ✅ bypass e dimensões validados');
+  console.log('[Test COMPRESS] ✅ bypass de foto e dimensões validados');
 }
 
-async function testTargetVideoBitrateAndFps() {
-  console.log('[Test COMPRESS] 6. Bitrate alvo em passe único e FPS...');
-  assert.strictEqual(DEFAULT_VIDEO_MAX_FPS, 24);
+async function testValidateVideoFileSize() {
+  console.log('[Test COMPRESS] 6. Validação direta de tamanho máximo de vídeo...');
 
   const limit50Mb = 50 * 1024 * 1024;
-  const expected60s = Math.floor((limit50Mb * 8 * 0.85) / 60);
-  assert.strictEqual(computeTargetVideoBitrate(limit50Mb, 60), expected60s);
+  const smallVideo = { size: 12 * 1024 * 1024, type: 'video/mp4', name: 'ok.mp4' };
+  const exactVideo = { size: limit50Mb, type: 'video/quicktime', name: 'exato.mov' };
 
-  // Fallback de duração inválida usa DEFAULT_FALLBACK_DURATION_SECONDS (60s)
-  const expectedFallback = Math.floor(
-    (limit50Mb * 8 * 0.85) / DEFAULT_FALLBACK_DURATION_SECONDS,
-  );
-  assert.strictEqual(computeTargetVideoBitrate(limit50Mb, null), expectedFallback);
-  assert.strictEqual(computeTargetVideoBitrate(limit50Mb, 0), expectedFallback);
-  assert.strictEqual(computeTargetVideoBitrate(limit50Mb, -5), expectedFallback);
+  const okSmall = validateVideoFileSize(smallVideo, limit50Mb, 50);
+  assert.strictEqual(okSmall.ok, true);
+  assert.strictEqual(okSmall.file, smallVideo);
 
-  // Limites mínimo e máximo
-  assert.strictEqual(
-    computeTargetVideoBitrate(100_000, 120),
-    MIN_VIDEO_BITRATE,
+  const okExact = validateVideoFileSize(exactVideo, limit50Mb, 50);
+  assert.strictEqual(okExact.ok, true);
+  assert.strictEqual(okExact.file, exactVideo);
+
+  const oversized50 = {
+    size: Math.round(65.4 * 1024 * 1024),
+    type: 'video/mp4',
+    name: 'grande.mp4',
+  };
+  const err50 = validateVideoFileSize(oversized50, limit50Mb, 50);
+  assert.strictEqual(err50.ok, false);
+  assert.strictEqual(err50.reason, 'too-large');
+  assert.ok(err50.error.includes('65.4 MB'));
+  assert.ok(err50.error.includes('50 MB'));
+  assert.ok(
+    err50.error.includes(
+      'ultrapassa o tamanho máximo permitido de 50 MB. Por favor, grave ou selecione um vídeo menor.',
+    ),
   );
-  assert.strictEqual(
-    computeTargetVideoBitrate(500 * 1024 * 1024, 2),
-    MAX_VIDEO_BITRATE,
+
+  const limit100Mb = 100 * 1024 * 1024;
+  const err100 = validateVideoFileSize(
+    { size: limit100Mb + 1, type: 'video/webm', name: 'enorme.webm' },
+    limit100Mb,
+    100,
   );
-  console.log('[Test COMPRESS] ✅ bitrate alvo e FPS validados');
+  assert.strictEqual(err100.ok, false);
+  assert.strictEqual(err100.reason, 'too-large');
+  assert.ok(err100.error.includes('ultrapassa o tamanho máximo permitido de 100 MB'));
+
+  const errEmpty = validateVideoFileSize(
+    { size: 0, type: 'video/mp4', name: 'vazio.mp4' },
+    limit50Mb,
+    50,
+  );
+  assert.strictEqual(errEmpty.ok, false);
+  assert.strictEqual(errEmpty.reason, 'failed');
+
+  const errNull = validateVideoFileSize(null, limit50Mb, 50);
+  assert.strictEqual(errNull.ok, false);
+  assert.strictEqual(errNull.reason, 'failed');
+
+  const errBadLimit = validateVideoFileSize(smallVideo, 0, 0);
+  assert.strictEqual(errBadLimit.ok, false);
+  assert.strictEqual(errBadLimit.reason, 'failed');
+
+  console.log('[Test COMPRESS] ✅ validação direta de vídeo validada');
 }
 
 async function run() {
@@ -260,7 +234,7 @@ async function run() {
   await testNeverFits();
   await testEncoderFailure();
   await testNativeBypassAndScalingHelpers();
-  await testTargetVideoBitrateAndFps();
+  await testValidateVideoFileSize();
   console.log('✅ TESTES DE COMPRESSÃO CONCLUÍDOS COM 100% DE SUCESSO!');
 }
 

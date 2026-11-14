@@ -1,32 +1,5 @@
-export const DEFAULT_VIDEO_MAX_SIDE = 1920;
-export const DEFAULT_VIDEO_MAX_FPS = 24;
-export const MIN_VIDEO_BITRATE = 150_000;
-export const MAX_VIDEO_BITRATE = 25_000_000;
-export const DEFAULT_FALLBACK_DURATION_SECONDS = 60;
-
 const PHOTO_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const PHOTO_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
-const VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
-const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.mov'];
-
-/**
- * Calcula o bitrate alvo em bps para passe único:
- * targetBitrate = (limitBytes * 8 * 0.85) / duration
- */
-export function computeTargetVideoBitrate(limitBytes, durationSeconds) {
-  const safeLimit =
-    typeof limitBytes === 'number' && Number.isFinite(limitBytes) && limitBytes > 0
-      ? limitBytes
-      : 50 * 1024 * 1024;
-  const safeDuration =
-    typeof durationSeconds === 'number' &&
-    Number.isFinite(durationSeconds) &&
-    durationSeconds > 0
-      ? durationSeconds
-      : DEFAULT_FALLBACK_DURATION_SECONDS;
-  const raw = Math.floor((safeLimit * 8 * 0.85) / safeDuration);
-  return Math.max(MIN_VIDEO_BITRATE, Math.min(MAX_VIDEO_BITRATE, raw));
-}
 
 function hasValidSizeAndLimit(file, limitBytes) {
   if (!file || typeof file.size !== 'number' || !Number.isFinite(file.size) || file.size <= 0) {
@@ -49,21 +22,40 @@ export function shouldBypassPhotoCompression(file, limitBytes) {
   return false;
 }
 
-export function shouldBypassVideoCompression(file, limitBytes) {
-  if (!hasValidSizeAndLimit(file, limitBytes)) return false;
-  const mime = typeof file.type === 'string' ? file.type.trim().toLowerCase() : '';
-  if (VIDEO_MIME_TYPES.has(mime)) return true;
-  if (mime === '') {
-    const name = typeof file.name === 'string' ? file.name.trim().toLowerCase() : '';
-    return VIDEO_EXTENSIONS.some((ext) => name.endsWith(ext));
+export function validateVideoFileSize(file, limitBytes, limitMb) {
+  if (!file || typeof file.size !== 'number' || !Number.isFinite(file.size) || file.size <= 0) {
+    return {
+      ok: false,
+      reason: 'failed',
+      error: 'O arquivo de vídeo selecionado é inválido ou está vazio.',
+    };
   }
-  return false;
+  if (typeof limitBytes !== 'number' || !Number.isFinite(limitBytes) || limitBytes <= 0) {
+    return {
+      ok: false,
+      reason: 'failed',
+      error: 'O limite máximo de tamanho de vídeo configurado é inválido.',
+    };
+  }
+  if (file.size > limitBytes) {
+    const fileSizeMb = (file.size / (1024 * 1024)).toFixed(1);
+    const maxMb =
+      typeof limitMb === 'number' && Number.isFinite(limitMb) && limitMb > 0
+        ? limitMb
+        : Math.round(limitBytes / (1024 * 1024));
+    return {
+      ok: false,
+      reason: 'too-large',
+      error: `O vídeo selecionado (${fileSizeMb} MB) ultrapassa o tamanho máximo permitido de ${maxMb} MB. Por favor, grave ou selecione um vídeo menor.`,
+    };
+  }
+  return { ok: true, file };
 }
 
 export function computeScaledDimensions(
   width,
   height,
-  maxSide = DEFAULT_VIDEO_MAX_SIDE,
+  maxSide = 1920,
   forceEven = false,
 ) {
   const longest = Math.max(width, height);
