@@ -308,7 +308,7 @@ export class MediaService {
         WHERE s.room_id = $1
           AND s.proof_type = 'media'
           AND s.media_path IS NOT NULL
-        ORDER BY s.created_at ASC`,
+        ORDER BY s.created_at ASC, s.id ASC`,
       [roomId],
     );
 
