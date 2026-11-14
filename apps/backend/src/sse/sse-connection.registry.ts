@@ -31,10 +31,18 @@ export class SseConnectionRegistry {
       this.rooms.set(client.roomId, room);
     }
 
-    const existing = this.findUser(room, client.userId);
-    const isNewUser = !existing;
-    if (existing) {
-      client.connectedAt = existing.connectedAt;
+    let existingConnectedAt: string | undefined;
+    let isNewUser = true;
+    for (const entry of room.values()) {
+      if (entry.userId === client.userId) {
+        isNewUser = false;
+        existingConnectedAt = entry.connectedAt;
+        entry.role = client.role;
+        entry.username = client.username;
+      }
+    }
+    if (existingConnectedAt) {
+      client.connectedAt = existingConnectedAt;
     }
     room.set(client.id, client);
     return { isNewUser };

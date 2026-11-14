@@ -5,6 +5,7 @@ export const ROOM_SSE_EVENT_NAME = 'room';
 export const KEEP_ALIVE_INTERVAL_MS = 15_000;
 
 export const ROOM_BROADCAST_EVENT_TYPES = [
+  'room:snapshot',
   'room:presence',
   'player:joined',
   'player:left',
@@ -34,6 +35,7 @@ export interface RoomEventFrame {
   type: RoomEventType;
   roomId: string;
   payload: unknown;
+  timestamp?: string;
 }
 
 export interface PresenceSnapshot {
