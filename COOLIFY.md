@@ -148,6 +148,7 @@ Se requisições entre Produção e Staging estiverem alternando (LoadBalancer R
 2. Desmarque **"Escape special characters in labels?"** em ambas as aplicações no Coolify para que `${COOLIFY_RESOURCE_UUID:-notivotombe}`, `${DOMAIN:-localhost}` e `${COOLIFY_NETWORK:-coolify}` sejam expandidos nas labels do Traefik.
 3. Confirme que `DOMAIN` é distinto entre Produção e Staging, que o campo **Domains** da UI está vazio e que `PORT_WEB=0`/`PORT_BACKEND=0` (ou portas distintas) está configurado.
 4. Os routers, middlewares (`redirect-https` isolado por container) e `traefik.http.services.*` explícitos usam `COOLIFY_RESOURCE_UUID` (injetado automaticamente pelo Coolify), garantindo isolamento completo mesmo sem definir `COMPOSE_PROJECT_NAME` manualmente.
+5. **Preview Deployments de PR:** nos Preview Deployments automáticos do Coolify, `COOLIFY_RESOURCE_UUID` permanece igual ao da aplicação Staging pai. Sempre que **Connect To Predefined Network** estiver ativo, sobrescreva obrigatoriamente `COOLIFY_RESOURCE_UUID` (ex.: `<uuid-staging>-pr`, ou um identificador distinto por preview caso haja múltiplos PRs simultâneos) e `DOMAIN` nas **Preview Environment Variables** do Coolify para evitar colisão de routers e services Traefik entre Staging e Preview na rede `coolify`.
 
 ### Erro 404 em `/_next/static/*` ou `NS_ERROR_CORRUPTED_CONTENT`
 Esse sintoma ocorre quando o HTML de um build referencia hashes de CSS/JS de outro build (cache de proxy/CDN, múltiplos containers ativos ou cache de camada Docker desatualizado). Ao identificar 404 em `/_next/static`:

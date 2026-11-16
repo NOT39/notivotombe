@@ -292,6 +292,33 @@ async function runInfraTests() {
     /chown.*node:node/.test(backendDocker),
     'backend/Dockerfile deve ajustar permissões de diretórios para o usuário node',
   );
+  assert.ok(
+    !/ARG\s+INTERNAL_API_URL|ENV\s+INTERNAL_API_URL/.test(rootDocker),
+    'Dockerfile raiz não deve congelar INTERNAL_API_URL em build-time',
+  );
+
+  // 6.1 Auditoria de proxy /api/* em runtime no Next.js
+  console.log('[Test DEVOPS-01] 6.1. Validando proxy /api/* em runtime no apps/web...');
+  const nextConfigPath = join(rootDir, 'apps', 'web', 'next.config.mjs');
+  const apiProxyRoutePath = join(rootDir, 'apps', 'web', 'app', 'api', '[...path]', 'route.ts');
+  const healthRoutePath = join(rootDir, 'apps', 'web', 'app', 'api', 'health', 'route.ts');
+  assert.ok(existsSync(nextConfigPath), 'apps/web/next.config.mjs deve existir');
+  const nextConfigContent = readFileSync(nextConfigPath, 'utf8');
+  assert.ok(
+    !/rewrites\s*\(/.test(nextConfigContent) && !nextConfigContent.includes('/api/:path*'),
+    'apps/web/next.config.mjs não deve definir rewrites() estáticos para /api/:path*',
+  );
+  assert.ok(existsSync(apiProxyRoutePath), 'apps/web/app/api/[...path]/route.ts deve existir');
+  const apiProxyContent = readFileSync(apiProxyRoutePath, 'utf8');
+  assert.ok(
+    apiProxyContent.includes("dynamic = 'force-dynamic'") &&
+      apiProxyContent.includes("runtime = 'nodejs'") &&
+      apiProxyContent.includes('INTERNAL_API_URL') &&
+      apiProxyContent.includes('BACKEND_URL') &&
+      apiProxyContent.includes('getSetCookie'),
+    'apps/web/app/api/[...path]/route.ts deve ser force-dynamic/nodejs, ler INTERNAL_API_URL/BACKEND_URL em runtime e preservar Set-Cookie via getSetCookie',
+  );
+  assert.ok(existsSync(healthRoutePath), 'apps/web/app/api/health/route.ts deve permanecer intacto');
 
   // 7. Auditoria de Segredos e .env.example
   console.log('[Test DEVOPS-01] 7. Validando higiene de segredos e variáveis no .env.example...');
@@ -363,6 +390,11 @@ async function runInfraTests() {
       coolifyMd.includes('PORT_WEB=0') &&
       coolifyMd.includes('PORT_BACKEND=0'),
     'COOLIFY.md deve documentar COOLIFY_RESOURCE_UUID, Escape special characters in labels? e PORT_WEB=0/PORT_BACKEND=0',
+  );
+  assert.ok(
+    coolifyMd.includes('Preview Deployments') &&
+      coolifyMd.includes('Preview Environment Variables'),
+    'COOLIFY.md deve documentar o override de COOLIFY_RESOURCE_UUID em Preview Deployments / Preview Environment Variables',
   );
   assert.ok(
     coolifyMd.includes('PURGE_INTERVAL_MINUTES'),
