@@ -6,7 +6,7 @@ Este guia documenta o procedimento completo e padronizado para implantar o **Not
 
 ## 1. Arquitetura no Coolify
 
-O deploy é composto pelos seguintes containers na mesma rede interna (`notivotombe-net`):
+O deploy é composto pelos seguintes containers na rede interna `default` isolada por stack do Docker Compose (sem rede customizada compartilhada, com aliases DNS isolados por `COOLIFY_RESOURCE_UUID`):
 
 1. **`web` (Next.js 14 — `apps/web`):**
    - Roda como usuário sem privilégios (`node`).
@@ -48,7 +48,8 @@ O deploy é composto pelos seguintes containers na mesma rede interna (`notivoto
 No painel de **Environment Variables** da aplicação no Coolify, defina as seguintes chaves obrigatórias:
 
 ```env
-# Identificador único do projeto Docker Compose por ambiente (Produção: notivotombe-prod | Staging: notivotombe-staging)
+# Identificador único do projeto Docker Compose (opcional; útil em execução local)
+# No Coolify, o isolamento de DNS e Traefik usa COOLIFY_RESOURCE_UUID (injetado automaticamente).
 COMPOSE_PROJECT_NAME=notivotombe-prod
 
 # Domínio público apontado para o seu servidor Coolify
@@ -63,18 +64,19 @@ POSTGRES_USER=notivotombe
 POSTGRES_DB=notivotombe
 POSTGRES_PASSWORD=defina_uma_senha_forte_para_o_postgres
 
-# String de conexão do banco usada pelos serviços backend e web
-DATABASE_URL=postgres://notivotombe:defina_uma_senha_forte_para_o_postgres@db:5432/notivotombe
-
 # Diretório e volume de mídias
 MEDIA_DIR=/data/media
 
-# Modo de execução
+# Modo de execução (marcar como "Runtime only" na UI do Coolify)
 NODE_ENV=production
 
-# URLs de roteamento interno
-INTERNAL_API_URL=http://backend:3001
-BACKEND_URL=http://backend:3001
+# Portas no host (em Prod + Staging na mesma VPS, use 0 para porta aleatória ou portas distintas)
+PORT_WEB=0
+PORT_BACKEND=0
+
+# NÃO defina DATABASE_URL com @db nem INTERNAL_API_URL / BACKEND_URL com http://backend:3001 na UI.
+# O docker-compose.yml gera automaticamente os endereços isolados via ${COOLIFY_RESOURCE_UUID:-notivotombe}-db
+# e ${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.
 
 # Intervalo do expurgo agendado de câmaras e mídias expiradas, em minutos inteiros (1–1440; padrão: 15)
 # Em VPS pequena, aumente para 30 ou 60 para reduzir o consumo de recursos
@@ -87,18 +89,18 @@ MAX_VIDEO_MB=100
 
 > **Variável descontinuada:** `PURGE_CRON_INTERVAL` (expressão cron do expurgo) foi substituída por `PURGE_INTERVAL_MINUTES` e é **ignorada** pelo backend. Se ela ainda estiver definida no painel, remova-a e use `PURGE_INTERVAL_MINUTES` com um número inteiro de minutos (1–1440, padrão 15).
 
-### Passo 4: Configuração de Domínio, Rede Predefinida e SSL no Coolify
-1. Nas configurações da aplicação Docker Compose no Coolify, mantenha **"Connect To Predefined Network"** habilitado (necessário para anexar `web` e `backend` à rede `coolify` referenciada por `traefik.docker.network`).
-2. Defina obrigatoriamente `DOMAIN` nas **Environment Variables** da aplicação no Coolify (ex.: `DOMAIN=app.seu-dominio.com` no ambiente de Produção e `DOMAIN=staging.seu-dominio.com` no ambiente de Staging) e deixe o campo **Domains** da UI do serviço `web` vazio para não gerar routers concorrentes (`http-0-*` / `https-0-*`) sobre as labels do `docker-compose.yml`. O Docker Compose não suporta expansão aninhada (`${A:-${B}}`), portanto `DOMAIN` é a fonte única da regra `Host(...)` no Traefik.
-3. O Coolify integrará automaticamente as labels Traefik para emissão e renovação automática de certificados SSL gratuitos via Let's Encrypt.
-4. Como as labels de Traefik já estão declaradas no `docker-compose.yml`:
-   - Todas as requisições para `https://tombe.seu-dominio.com/api/*` serão encaminhadas de forma transparente para o `backend`.
+### Passo 4: Checklist Obrigatório na UI do Coolify (Rede, Domínio e Isolamento DNS/Traefik)
+Para eliminar `504 Gateway Timeout` no primeiro deploy e evitar **round-robin** entre Produção e Staging na mesma VPS, valide estes 4 itens na UI do Coolify antes de clicar em Deploy:
+1. **"Connect To Predefined Network" habilitado:** anexa `web` e `backend` à rede `coolify` referenciada por `traefik.docker.network=${COOLIFY_NETWORK:-coolify}`, permitindo que o `coolify-proxy` alcance os containers sem topologia multi-rede customizada.
+2. **"Escape special characters in labels?" desabilitado:** obrigatório para que `${COOLIFY_RESOURCE_UUID:-notivotombe}`, `${DOMAIN:-localhost}` e `${COOLIFY_NETWORK:-coolify}` sejam expandidos nas labels do Traefik em vez de ficarem literais (o que causa `504` imediato no primeiro deploy).
+3. **Campo "Domains" da UI vazio:** deixe o campo **Domains** do serviço `web` vazio na UI e defina `DOMAIN` apenas nas **Environment Variables** (`DOMAIN=tombe.seu-dominio.com` em Produção; `DOMAIN=staging.seu-dominio.com` em Staging). Isso evita routers concorrentes (`http-0-*` / `https-0-*`) sobre as labels do `docker-compose.yml`.
+4. **Sem `DATABASE_URL` / `INTERNAL_API_URL` / `BACKEND_URL` hardcoded com `db`/`backend` na UI e portas isoladas (`PORT_WEB=0` / `PORT_BACKEND=0`):**
+   - Remova da UI qualquer `DATABASE_URL` apontando para `@db` e qualquer `INTERNAL_API_URL`/`BACKEND_URL` apontando para `http://backend:3001`. Quando "Connect To Predefined Network" está ativo, nomes genéricos `db` e `backend` colidem no DNS embutido do Docker (`127.0.0.11`) entre Produção e Staging. O `docker-compose.yml` usa aliases isolados `${COOLIFY_RESOURCE_UUID:-notivotombe}-db` e `${COOLIFY_RESOURCE_UUID:-notivotombe}-backend`, além de services/routers/middlewares Traefik prefixados por `COOLIFY_RESOURCE_UUID` (com `.service=` e `loadbalancer.server.port` explícitos e `redirect-https` isolado por container).
+   - Defina `PORT_WEB=0` e `PORT_BACKEND=0` (ou portas distintas como `3000`/`3001` vs `3002`/`3003`) para evitar colisão de portas no host.
+5. Como as labels de Traefik já estão declaradas no `docker-compose.yml`:
+   - O Coolify emitirá e renovará automaticamente certificados SSL via Let's Encrypt.
+   - Todas as requisições para `https://tombe.seu-dominio.com/api/*` serão encaminhadas para o `backend` (`priority=100`).
    - O restante da aplicação será entregue pelo `web` (Next.js).
-5. Caso haja mais de um ambiente na mesma VPS (ex.: `prod` e `dev`), ajuste `PORT_WEB` e `PORT_BACKEND` em cada ambiente para evitar colisão de portas no host.
-6. **Isolamento Multi-Ambiente (Produção + Staging na mesma VPS):**
-   - Configure valores distintos em cada ambiente para `DOMAIN` (`tombe.seu-dominio.com` vs `staging.tombe.seu-dominio.com`), `COMPOSE_PROJECT_NAME` (`notivotombe-prod` vs `notivotombe-staging`) e `PORT_WEB`/`PORT_BACKEND` (`3000`/`3001` vs `3002`/`3003`).
-   - Desmarque a opção **"Escape special characters in labels?"** nas configurações de ambas as aplicações no Coolify para permitir a expansão de `${COMPOSE_PROJECT_NAME:-notivotombe}` e `${DOMAIN:-localhost}` nas labels do Traefik.
-   - O `docker-compose.yml` omite intencionalmente `traefik.http.services.*` e `.service=` nos routers para que o Traefik gere services isolados por container/UUID (`backend-<uuid>@docker` e `web-<uuid>@docker`) a partir de `expose: ["3001"]` e `expose: ["3000"]`, evitando que Produção e Staging compartilhem um LoadBalancer Round-Robin 50/50.
 
 ### Passo 5: Deploy
 1. Clique em **Deploy**.
@@ -134,16 +136,19 @@ Para confirmar a saúde da implantação:
 
 ### Erro `504 Gateway Timeout` no Primeiro Deploy
 Quando o container `web` já está `Ready` na porta `3000`, mas o Traefik retorna `504 Gateway Timeout`:
-1. Confirme que **"Connect To Predefined Network"** está habilitado na aplicação Compose (anexa `web` e `backend` à rede `coolify` usada por `traefik.docker.network=${COOLIFY_NETWORK:-coolify}`).
-2. Confirme que `DOMAIN` está definido obrigatoriamente nas **Environment Variables** (ex.: `DOMAIN=app.seu-dominio.com` em Produção ou `DOMAIN=staging.seu-dominio.com` em Staging), já que o Docker Compose não suporta expansão aninhada `${A:-${B}}`, e deixe o campo **Domains** da UI do serviço `web` vazio para evitar routers concorrentes (`http-0-*` / `https-0-*`).
-3. Caso exista resquício de deploy anterior no proxy, execute **Reload / Restart Proxy** no painel do Coolify antes do deploy.
-4. Mantenha `NODE_ENV=production` como **Runtime only** e verifique `PORT_WEB`/`PORT_BACKEND` caso existam múltiplos ambientes na mesma VPS.
+1. Confirme que **"Connect To Predefined Network"** está habilitado na aplicação Compose (anexa `web` e `backend` à rede `coolify` usada por `traefik.docker.network=${COOLIFY_NETWORK:-coolify}`). O `docker-compose.yml` usa apenas a rede `default` do stack (sem rede customizada `notivotombe-net`), evitando desync multi-rede com o `coolify-proxy` no primeiro deploy.
+2. Desmarque **"Escape special characters in labels?"** na UI do Coolify; se estiver marcado, `${COOLIFY_NETWORK:-coolify}` fica literal nas labels e o Traefik não encontra o container na rede `coolify`.
+3. Confirme que `DOMAIN` está definido nas **Environment Variables** e deixe o campo **Domains** da UI do serviço `web` vazio para evitar routers concorrentes (`http-0-*` / `https-0-*`).
+4. Caso exista resquício de deploy anterior no proxy, execute **Reload / Restart Proxy** no painel do Coolify antes do deploy.
+5. Mantenha `NODE_ENV=production` como **Runtime only** e verifique `PORT_WEB=0`/`PORT_BACKEND=0` (ou portas distintas) caso existam múltiplos ambientes na mesma VPS.
 
 ### Isolamento Multi-Ambiente (Produção + Staging na mesma VPS)
-Se requisições entre Produção e Staging estiverem alternando (LoadBalancer Round-Robin 50/50) ou as labels do Traefik aparecerem literais (`${COMPOSE_PROJECT_NAME...}`):
-1. Confirme que `DOMAIN` (`tombe.seu-dominio.com` vs `staging.tombe.seu-dominio.com`), `COMPOSE_PROJECT_NAME` (`notivotombe-prod` vs `notivotombe-staging`) e `PORT_WEB`/`PORT_BACKEND` (`3000`/`3001` vs `3002`/`3003`) estão distintos entre Produção e Staging.
-2. Desmarque **"Escape special characters in labels?"** em ambas as aplicações no Coolify para que `${COMPOSE_PROJECT_NAME:-notivotombe}` e `${DOMAIN:-localhost}` sejam expandidos nas labels do Traefik.
-3. Mantenha `traefik.http.services.*` e `.service=` omitidos no `docker-compose.yml`, permitindo que o Traefik crie services isolados por container/UUID (`backend-<uuid>@docker` e `web-<uuid>@docker`) via `expose: ["3001"]` e `expose: ["3000"]`.
+Se requisições entre Produção e Staging estiverem alternando (LoadBalancer Round-Robin 50/50) ou o banco/backend responder pelo ambiente errado:
+1. Confirme que não há `DATABASE_URL` com `@db` nem `INTERNAL_API_URL`/`BACKEND_URL` com `http://backend:3001` definidos na UI do Coolify. O `docker-compose.yml` isola o DNS interno via `${COOLIFY_RESOURCE_UUID:-notivotombe}-db` e `${COOLIFY_RESOURCE_UUID:-notivotombe}-backend`.
+2. Desmarque **"Escape special characters in labels?"** em ambas as aplicações no Coolify para que `${COOLIFY_RESOURCE_UUID:-notivotombe}`, `${DOMAIN:-localhost}` e `${COOLIFY_NETWORK:-coolify}` sejam expandidos nas labels do Traefik.
+3. Confirme que `DOMAIN` é distinto entre Produção e Staging, que o campo **Domains** da UI está vazio e que `PORT_WEB=0`/`PORT_BACKEND=0` (ou portas distintas) está configurado.
+4. Os routers, middlewares (`redirect-https` isolado por container) e `traefik.http.services.*` explícitos usam `COOLIFY_RESOURCE_UUID` (injetado automaticamente pelo Coolify), garantindo isolamento completo mesmo sem definir `COMPOSE_PROJECT_NAME` manualmente.
+5. **Preview Deployments de PR:** nos Preview Deployments automáticos do Coolify, `COOLIFY_RESOURCE_UUID` permanece igual ao da aplicação Staging pai. Sempre que **Connect To Predefined Network** estiver ativo, sobrescreva obrigatoriamente `COOLIFY_RESOURCE_UUID` (ex.: `<uuid-staging>-pr`, ou um identificador distinto por preview caso haja múltiplos PRs simultâneos) e `DOMAIN` nas **Preview Environment Variables** do Coolify para evitar colisão de routers e services Traefik entre Staging e Preview na rede `coolify`.
 
 ### Erro 404 em `/_next/static/*` ou `NS_ERROR_CORRUPTED_CONTENT`
 Esse sintoma ocorre quando o HTML de um build referencia hashes de CSS/JS de outro build (cache de proxy/CDN, múltiplos containers ativos ou cache de camada Docker desatualizado). Ao identificar 404 em `/_next/static`:
