@@ -83,12 +83,30 @@ async function runInfraTests() {
     'Serviço web deve depender de db com condition: service_healthy',
   );
   assert.ok(
-    composeContent.includes('INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:3001}'),
-    'Serviço web deve injetar INTERNAL_API_URL',
+    composeContent.includes('INTERNAL_API_URL: http://${COOLIFY_RESOURCE_UUID:-notivotombe}-backend:3001'),
+    'Serviço web deve fixar INTERNAL_API_URL com alias isolado por COOLIFY_RESOURCE_UUID',
   );
   assert.ok(
-    composeContent.includes('BACKEND_URL: ${BACKEND_URL:-http://backend:3001}'),
-    'Serviço web deve injetar BACKEND_URL',
+    composeContent.includes('BACKEND_URL: http://${COOLIFY_RESOURCE_UUID:-notivotombe}-backend:3001'),
+    'Serviço web deve fixar BACKEND_URL com alias isolado por COOLIFY_RESOURCE_UUID',
+  );
+  assert.ok(
+    !composeContent.includes('notivotombe-net'),
+    'docker-compose.yml não deve declarar nem referenciar a rede customizada notivotombe-net',
+  );
+  assert.ok(
+    composeContent.includes('${COOLIFY_RESOURCE_UUID:-notivotombe}-db') &&
+      composeContent.includes('${COOLIFY_RESOURCE_UUID:-notivotombe}-backend'),
+    'docker-compose.yml deve declarar aliases isolados por COOLIFY_RESOURCE_UUID para db e backend',
+  );
+  const isolatedDbUrlMatches =
+    composeContent.match(
+      /DATABASE_URL:\s*\$\{DATABASE_URL:-postgres:\/\/\$\{POSTGRES_USER:-notivotombe\}:\$\{POSTGRES_PASSWORD\}@\$\{COOLIFY_RESOURCE_UUID:-notivotombe\}-db:5432\/\$\{POSTGRES_DB:-notivotombe\}\}/g,
+    ) || [];
+  assert.strictEqual(
+    isolatedDbUrlMatches.length,
+    2,
+    'backend e web devem usar @${COOLIFY_RESOURCE_UUID:-notivotombe}-db:5432/ no fallback de DATABASE_URL',
   );
   assert.ok(
     /web:[\s\S]*?PORT:\s*"3000"/.test(composeContent),
@@ -127,28 +145,28 @@ async function runInfraTests() {
     'backend e web devem declarar traefik.docker.network=${COOLIFY_NETWORK:-coolify}',
   );
   assert.ok(
-    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.rule='),
-    'Traefik deve conter router HTTPS parametrizado para o backend',
+    composeContent.includes('traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.rule='),
+    'Traefik deve conter router HTTPS parametrizado por COOLIFY_RESOURCE_UUID para o backend',
   );
   assert.ok(
-    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-http.rule='),
-    'Traefik deve conter router HTTP parametrizado para o backend',
+    composeContent.includes('traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-http.rule='),
+    'Traefik deve conter router HTTP parametrizado por COOLIFY_RESOURCE_UUID para o backend',
   );
   assert.ok(
     composeContent.includes('PathPrefix(`/api`)') && !composeContent.includes('PathPrefix(`/socket.io`)'),
     'Router do backend no Traefik deve interceptar /api e não expor /socket.io',
   );
   assert.ok(
-    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.priority=100'),
+    composeContent.includes('traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.priority=100'),
     'Router do backend deve ter prioridade alta (100) sobre o frontend',
   );
   assert.ok(
-    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.rule='),
-    'Traefik deve conter router HTTPS parametrizado para o serviço web',
+    composeContent.includes('traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web.rule='),
+    'Traefik deve conter router HTTPS parametrizado por COOLIFY_RESOURCE_UUID para o serviço web',
   );
   assert.ok(
-    composeContent.includes('traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web-http.rule='),
-    'Traefik deve conter router HTTP parametrizado para o serviço web',
+    composeContent.includes('traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-http.rule='),
+    'Traefik deve conter router HTTP parametrizado por COOLIFY_RESOURCE_UUID para o serviço web',
   );
   assert.ok(
     !composeContent.includes('entrypoints=http,https'),
@@ -160,6 +178,21 @@ async function runInfraTests() {
     'Routers HTTP devem redirecionar permanentemente para HTTPS via redirectscheme',
   );
   assert.ok(
+    composeContent.includes(
+      'traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-http.middlewares=${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-redirect-https',
+    ) &&
+      composeContent.includes(
+        'traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-redirect-https.redirectscheme.scheme=https',
+      ) &&
+      composeContent.includes(
+        'traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-http.middlewares=${COOLIFY_RESOURCE_UUID:-notivotombe}-web-redirect-https',
+      ) &&
+      composeContent.includes(
+        'traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-redirect-https.redirectscheme.scheme=https',
+      ),
+    'Middleware redirect-https deve ser isolado por container (backend-redirect-https e web-redirect-https)',
+  );
+  assert.ok(
     composeContent.includes('Host(`${DOMAIN:-localhost}`)'),
     'Regras Host do Traefik devem usar Host(`${DOMAIN:-localhost}`)',
   );
@@ -168,20 +201,41 @@ async function runInfraTests() {
     'docker-compose.yml não deve conter expansão aninhada de variáveis (${DOMAIN:-${...}})',
   );
   assert.ok(
-    !composeContent.includes('traefik.http.services.'),
-    'docker-compose.yml não deve declarar traefik.http.services.* explícitos para evitar colisão de LoadBalancer entre ambientes',
+    composeContent.includes(
+      'traefik.http.services.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.loadbalancer.server.port=3001',
+    ) &&
+      composeContent.includes(
+        'traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-http.service=${COOLIFY_RESOURCE_UUID:-notivotombe}-backend',
+      ) &&
+      composeContent.includes(
+        'traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.service=${COOLIFY_RESOURCE_UUID:-notivotombe}-backend',
+      ),
+    'Routers e service do backend devem ser explicitamente vinculados via COOLIFY_RESOURCE_UUID na porta 3001',
   );
   assert.ok(
-    !composeContent.includes('.service='),
-    'docker-compose.yml não deve fixar .service= nos routers Traefik',
+    composeContent.includes(
+      'traefik.http.services.${COOLIFY_RESOURCE_UUID:-notivotombe}-web.loadbalancer.server.port=3000',
+    ) &&
+      composeContent.includes(
+        'traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-http.service=${COOLIFY_RESOURCE_UUID:-notivotombe}-web',
+      ) &&
+      composeContent.includes(
+        'traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web.service=${COOLIFY_RESOURCE_UUID:-notivotombe}-web',
+      ),
+    'Routers e service do web devem ser explicitamente vinculados via COOLIFY_RESOURCE_UUID na porta 3000',
+  );
+  assert.ok(
+    !composeContent.includes('${COMPOSE_PROJECT_NAME:-notivotombe}-'),
+    'Labels Traefik não devem depender de COMPOSE_PROJECT_NAME (devem usar COOLIFY_RESOURCE_UUID)',
   );
   assert.ok(
     composeContent.includes('"3001"') && composeContent.includes('"3000"'),
-    'docker-compose.yml deve expor as portas "3001" (backend) e "3000" (web) para auto-descoberta isolada pelo Traefik',
+    'docker-compose.yml deve expor as portas "3001" (backend) e "3000" (web)',
   );
   assert.ok(
-    composeContent.includes('COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-notivotombe}'),
-    'docker-compose.yml deve declarar COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-notivotombe} para detecção pelo Coolify',
+    composeContent.includes('COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-notivotombe}') &&
+      composeContent.includes('COOLIFY_RESOURCE_UUID: ${COOLIFY_RESOURCE_UUID:-notivotombe}'),
+    'docker-compose.yml deve declarar COMPOSE_PROJECT_NAME e COOLIFY_RESOURCE_UUID no environment dos serviços',
   );
   assert.ok(
     composeContent.includes('DOMAIN: ${DOMAIN:-localhost}'),
@@ -258,8 +312,16 @@ async function runInfraTests() {
     '.env.example deve documentar COOLIFY_NETWORK',
   );
   assert.ok(
-    envExample.includes('COMPOSE_PROJECT_NAME='),
-    '.env.example deve documentar COMPOSE_PROJECT_NAME para isolamento entre Produção e Staging',
+    envExample.includes('COOLIFY_RESOURCE_UUID'),
+    '.env.example deve documentar COOLIFY_RESOURCE_UUID',
+  );
+  assert.ok(
+    envExample.includes('PORT_WEB=0') && envExample.includes('PORT_BACKEND=0'),
+    '.env.example deve recomendar PORT_WEB=0 e PORT_BACKEND=0 no Coolify',
+  );
+  assert.ok(
+    !envExample.includes('notivotombe-net'),
+    '.env.example não deve mais referenciar notivotombe-net',
   );
   assert.ok(
     !envExample.includes('PURGE_CRON_INTERVAL'),
@@ -296,9 +358,11 @@ async function runInfraTests() {
     'COOLIFY.md deve documentar o troubleshooting de 504 Gateway Timeout',
   );
   assert.ok(
-    coolifyMd.includes('COMPOSE_PROJECT_NAME') &&
-      coolifyMd.includes('Escape special characters in labels?'),
-    'COOLIFY.md deve documentar COMPOSE_PROJECT_NAME e a opção Escape special characters in labels? para isolamento multi-ambiente',
+    coolifyMd.includes('COOLIFY_RESOURCE_UUID') &&
+      coolifyMd.includes('Escape special characters in labels?') &&
+      coolifyMd.includes('PORT_WEB=0') &&
+      coolifyMd.includes('PORT_BACKEND=0'),
+    'COOLIFY.md deve documentar COOLIFY_RESOURCE_UUID, Escape special characters in labels? e PORT_WEB=0/PORT_BACKEND=0',
   );
   assert.ok(
     coolifyMd.includes('PURGE_INTERVAL_MINUTES'),

@@ -15,7 +15,10 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - notivotombe-net
+      default:
+        aliases:
+          - db
+          - ${COOLIFY_RESOURCE_UUID:-notivotombe}-db
 
   backend:
     build:
@@ -27,8 +30,9 @@ services:
         condition: service_healthy
     environment:
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-notivotombe}
+      COOLIFY_RESOURCE_UUID: ${COOLIFY_RESOURCE_UUID:-notivotombe}
       DOMAIN: ${DOMAIN:-localhost}
-      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-notivotombe}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-notivotombe}}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-notivotombe}:${POSTGRES_PASSWORD}@${COOLIFY_RESOURCE_UUID:-notivotombe}-db:5432/${POSTGRES_DB:-notivotombe}}
       AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
       MEDIA_DIR: ${MEDIA_DIR:-/data/media}
       PORT: "3001"
@@ -53,22 +57,30 @@ services:
       - "coolify.managed=true"
       - "traefik.enable=true"
       - "traefik.docker.network=${COOLIFY_NETWORK:-coolify}"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-http.rule=Host(`${DOMAIN:-localhost}`) && PathPrefix(`/api`)"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-http.entrypoints=http"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-http.priority=100"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-http.middlewares=${COMPOSE_PROJECT_NAME:-notivotombe}-redirect-https"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.rule=Host(`${DOMAIN:-localhost}`) && PathPrefix(`/api`)"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.entrypoints=https"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.tls=true"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.priority=100"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-headers.headers.customresponseheaders.Server="
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-headers.headers.customresponseheaders.X-Content-Type-Options=nosniff"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-headers.headers.customresponseheaders.X-Frame-Options=DENY"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-backend-headers.headers.customresponseheaders.Referrer-Policy=no-referrer"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-backend.middlewares=${COMPOSE_PROJECT_NAME:-notivotombe}-backend-headers"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-http.rule=Host(`${DOMAIN:-localhost}`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-http.entrypoints=http"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-http.priority=100"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-http.service=${COOLIFY_RESOURCE_UUID:-notivotombe}-backend"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-http.middlewares=${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-redirect-https"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.rule=Host(`${DOMAIN:-localhost}`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.entrypoints=https"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.tls=true"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.priority=100"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.service=${COOLIFY_RESOURCE_UUID:-notivotombe}-backend"
+      - "traefik.http.services.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.loadbalancer.server.port=3001"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-redirect-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-redirect-https.redirectscheme.permanent=true"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-headers.headers.customresponseheaders.Server="
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-headers.headers.customresponseheaders.X-Content-Type-Options=nosniff"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-headers.headers.customresponseheaders.X-Frame-Options=DENY"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-headers.headers.customresponseheaders.Referrer-Policy=no-referrer"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-backend.middlewares=${COOLIFY_RESOURCE_UUID:-notivotombe}-backend-headers"
     networks:
-      - notivotombe-net
+      default:
+        aliases:
+          - backend
+          - ${COOLIFY_RESOURCE_UUID:-notivotombe}-backend
 
   web:
     build:
@@ -82,10 +94,11 @@ services:
         condition: service_healthy
     environment:
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-notivotombe}
+      COOLIFY_RESOURCE_UUID: ${COOLIFY_RESOURCE_UUID:-notivotombe}
       DOMAIN: ${DOMAIN:-localhost}
-      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-notivotombe}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-notivotombe}}
-      INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:3001}
-      BACKEND_URL: ${BACKEND_URL:-http://backend:3001}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-notivotombe}:${POSTGRES_PASSWORD}@${COOLIFY_RESOURCE_UUID:-notivotombe}-db:5432/${POSTGRES_DB:-notivotombe}}
+      INTERNAL_API_URL: http://${COOLIFY_RESOURCE_UUID:-notivotombe}-backend:3001
+      BACKEND_URL: http://${COOLIFY_RESOURCE_UUID:-notivotombe}-backend:3001
       AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no .env}
       MEDIA_DIR: ${MEDIA_DIR:-/data/media}
       PORT: "3000"
@@ -109,32 +122,31 @@ services:
       - "coolify.managed=true"
       - "traefik.enable=true"
       - "traefik.docker.network=${COOLIFY_NETWORK:-coolify}"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web-http.rule=Host(`${DOMAIN:-localhost}`)"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web-http.entrypoints=http"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web-http.priority=10"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web-http.middlewares=${COMPOSE_PROJECT_NAME:-notivotombe}-redirect-https"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.rule=Host(`${DOMAIN:-localhost}`)"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.entrypoints=https"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.tls=true"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.priority=10"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-redirect-https.redirectscheme.scheme=https"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-redirect-https.redirectscheme.permanent=true"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-web-headers.headers.customresponseheaders.Server="
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-web-headers.headers.sslredirect=true"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-web-headers.headers.stsseconds=31536000"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-web-headers.headers.stsincludesubdomains=true"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-web-headers.headers.customresponseheaders.X-Content-Type-Options=nosniff"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-web-headers.headers.customresponseheaders.X-Frame-Options=DENY"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-web-headers.headers.customresponseheaders.Referrer-Policy=no-referrer"
-      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME:-notivotombe}-web-headers.headers.customresponseheaders.Permissions-Policy=camera=(self), microphone=(), geolocation=()"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:-notivotombe}-web.middlewares=${COMPOSE_PROJECT_NAME:-notivotombe}-web-headers"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-http.rule=Host(`${DOMAIN:-localhost}`)"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-http.entrypoints=http"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-http.priority=10"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-http.service=${COOLIFY_RESOURCE_UUID:-notivotombe}-web"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-http.middlewares=${COOLIFY_RESOURCE_UUID:-notivotombe}-web-redirect-https"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web.rule=Host(`${DOMAIN:-localhost}`)"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web.entrypoints=https"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web.tls=true"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web.priority=10"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web.service=${COOLIFY_RESOURCE_UUID:-notivotombe}-web"
+      - "traefik.http.services.${COOLIFY_RESOURCE_UUID:-notivotombe}-web.loadbalancer.server.port=3000"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-redirect-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-redirect-https.redirectscheme.permanent=true"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-headers.headers.customresponseheaders.Server="
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-headers.headers.sslredirect=true"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-headers.headers.stsseconds=31536000"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-headers.headers.stsincludesubdomains=true"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-headers.headers.customresponseheaders.X-Content-Type-Options=nosniff"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-headers.headers.customresponseheaders.X-Frame-Options=DENY"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-headers.headers.customresponseheaders.Referrer-Policy=no-referrer"
+      - "traefik.http.middlewares.${COOLIFY_RESOURCE_UUID:-notivotombe}-web-headers.headers.customresponseheaders.Permissions-Policy=camera=(self), microphone=(), geolocation=()"
+      - "traefik.http.routers.${COOLIFY_RESOURCE_UUID:-notivotombe}-web.middlewares=${COOLIFY_RESOURCE_UUID:-notivotombe}-web-headers"
     networks:
-      - notivotombe-net
-
-networks:
-  notivotombe-net:
-    driver: bridge
+      - default
 
 volumes:
   pgdata:
