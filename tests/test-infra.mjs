@@ -319,6 +319,29 @@ async function runInfraTests() {
     'apps/web/app/api/[...path]/route.ts deve ser force-dynamic/nodejs, ler INTERNAL_API_URL/BACKEND_URL em runtime e preservar Set-Cookie via getSetCookie',
   );
   assert.ok(existsSync(healthRoutePath), 'apps/web/app/api/health/route.ts deve permanecer intacto');
+  assert.ok(
+    apiProxyContent.includes("upstream.headers.has('content-encoding')") &&
+      !/HOP_BY_HOP_RESPONSE_HEADERS\s*=\s*new\s+Set\(\[[^\]]*'content-length'/.test(apiProxyContent),
+    'apps/web/app/api/[...path]/route.ts deve preservar Content-Length em respostas sem content-encoding (streaming 206 de vídeo)',
+  );
+
+  // 6.2 Auditoria de player de vídeo inline no frontend
+  console.log('[Test DEVOPS-01] 6.2. Validando player de vídeo inline em SacrificeTablePanel.tsx...');
+  const sacrificePanelPath = join(rootDir, 'apps', 'web', 'components', 'moderation', 'SacrificeTablePanel.tsx');
+  assert.ok(existsSync(sacrificePanelPath), 'SacrificeTablePanel.tsx deve existir');
+  const sacrificePanelContent = readFileSync(sacrificePanelPath, 'utf8');
+  assert.ok(
+    sacrificePanelContent.includes('<video') &&
+      sacrificePanelContent.includes('controls') &&
+      sacrificePanelContent.includes('playsInline') &&
+      sacrificePanelContent.includes('isExpandedVideo'),
+    'SacrificeTablePanel.tsx deve renderizar <video> inline com controls e playsInline e suportar vídeo no modal expandido',
+  );
+  assert.ok(
+    !sacrificePanelContent.includes('Reproduzir em Nova Aba') &&
+      !sacrificePanelContent.includes('target="_blank"'),
+    'SacrificeTablePanel.tsx não deve mais usar link target="_blank" ("Reproduzir em Nova Aba") para sub.media_path',
+  );
 
   // 7. Auditoria de Segredos e .env.example
   console.log('[Test DEVOPS-01] 7. Validando higiene de segredos e variáveis no .env.example...');
