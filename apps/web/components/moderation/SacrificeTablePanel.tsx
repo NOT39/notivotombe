@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Gavel,
   Flame,
@@ -47,6 +48,17 @@ export function SacrificeTablePanel({
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [expandedMediaUrl, setExpandedMediaUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!expandedMediaUrl) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setExpandedMediaUrl(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [expandedMediaUrl]);
 
   // Estados para criação de seção inline
   const [sectionTitle, setSectionTitle] = useState('');
@@ -201,7 +213,8 @@ export function SacrificeTablePanel({
   };
 
   return (
-    <section className="torn-dark-paper overflow-hidden space-y-4">
+    <>
+      <section className="torn-dark-paper overflow-hidden space-y-4">
       {/* Barra de Título e Abas do Painel */}
       <div className="torn-strip px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
@@ -619,44 +632,48 @@ export function SacrificeTablePanel({
           </div>
         )}
       </div>
-
-      {/* Modal de Zoom de Imagem Expandida */}
-      {expandedMediaUrl && (
-        <div
-          onClick={() => setExpandedMediaUrl(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-void/90 backdrop-blur-md cursor-pointer animate-in fade-in duration-150"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-w-2xl max-h-[90vh] overflow-hidden border-2 border-intention-crimson bg-void cursor-default"
-          >
-            <img
-              src={expandedMediaUrl}
-              alt="Mídia Comprobatória"
-              className="w-full h-full object-contain max-h-[calc(90vh-3.5rem)]"
-            />
-            <div className="absolute top-2 right-2 flex items-center gap-2">
-              <a
-                href={buildDownloadUrl(expandedMediaUrl)}
-                download
-                onClick={(e) => e.stopPropagation()}
-                className="min-h-[36px] px-3 py-1.5 bg-void/95 hover:bg-charcoal text-bone-aged border border-intention-crimson text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition"
-              >
-                <Download className="w-4 h-4 text-intention-arterial" />
-                <span>Baixar Imagem</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => setExpandedMediaUrl(null)}
-                aria-label="Fechar imagem"
-                className="min-h-[36px] min-w-[36px] p-1.5 bg-void/95 hover:bg-charcoal text-bone-aged border border-intention-crimson flex items-center justify-center transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
+
+      {/* Modal de Zoom de Imagem Expandida via Portal */}
+      {typeof document !== 'undefined' &&
+        expandedMediaUrl &&
+        createPortal(
+          <div
+            onClick={() => setExpandedMediaUrl(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-void/90 backdrop-blur-md cursor-pointer animate-in fade-in duration-150"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative max-w-[92vw] max-h-[90vh] min-w-[260px] min-h-[160px] flex items-center justify-center border-2 border-intention-crimson bg-void cursor-default p-2"
+            >
+              <img
+                src={expandedMediaUrl}
+                alt="Mídia Comprobatória"
+                className="max-w-[90vw] max-h-[85vh] w-auto h-auto object-contain block"
+              />
+              <div className="absolute top-2 right-2 flex items-center gap-2">
+                <a
+                  href={buildDownloadUrl(expandedMediaUrl)}
+                  download
+                  onClick={(e) => e.stopPropagation()}
+                  className="min-h-[36px] px-3 py-1.5 bg-void/95 hover:bg-charcoal text-bone-aged border border-intention-crimson text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition"
+                >
+                  <Download className="w-4 h-4 text-intention-arterial" />
+                  <span>Baixar Imagem</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setExpandedMediaUrl(null)}
+                  aria-label="Fechar imagem"
+                  className="min-h-[36px] min-w-[36px] p-1.5 bg-void/95 hover:bg-charcoal text-bone-aged border border-intention-crimson flex items-center justify-center transition"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
