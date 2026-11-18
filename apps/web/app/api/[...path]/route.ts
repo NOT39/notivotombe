@@ -26,7 +26,6 @@ const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
   'trailers',
   'transfer-encoding',
   'upgrade',
-  'content-length',
   'content-encoding',
   'set-cookie',
 ]);
@@ -74,10 +73,12 @@ async function proxyRequest(req: NextRequest): Promise<Response> {
   }
 
   const responseHeaders = new Headers();
+  const hasContentEncoding = upstream.headers.has('content-encoding');
   upstream.headers.forEach((value, key) => {
-    if (!HOP_BY_HOP_RESPONSE_HEADERS.has(key.toLowerCase())) {
-      responseHeaders.append(key, value);
-    }
+    const lower = key.toLowerCase();
+    if (HOP_BY_HOP_RESPONSE_HEADERS.has(lower)) return;
+    if (lower === 'content-length' && hasContentEncoding) return;
+    responseHeaders.append(key, value);
   });
 
   if (typeof upstream.headers.getSetCookie === 'function') {
