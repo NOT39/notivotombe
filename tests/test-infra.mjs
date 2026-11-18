@@ -342,6 +342,11 @@ async function runInfraTests() {
       !sacrificePanelContent.includes('Expandir Vídeo'),
     'SacrificeTablePanel.tsx não deve usar target="_blank" ("Reproduzir em Nova Aba") nem o botão "Expandir Vídeo"',
   );
+  assert.ok(
+    sacrificePanelContent.includes('createPortal') &&
+      sacrificePanelContent.includes('document.body'),
+    'SacrificeTablePanel.tsx deve renderizar o modal expandedMediaUrl via createPortal em document.body fora de .torn-dark-paper',
+  );
 
   // 7. Auditoria de Segredos e .env.example
   console.log('[Test DEVOPS-01] 7. Validando higiene de segredos e variáveis no .env.example...');
