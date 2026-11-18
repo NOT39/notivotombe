@@ -333,14 +333,14 @@ async function runInfraTests() {
   assert.ok(
     sacrificePanelContent.includes('<video') &&
       sacrificePanelContent.includes('controls') &&
-      sacrificePanelContent.includes('playsInline') &&
-      sacrificePanelContent.includes('isExpandedVideo'),
-    'SacrificeTablePanel.tsx deve renderizar <video> inline com controls e playsInline e suportar vídeo no modal expandido',
+      sacrificePanelContent.includes('playsInline'),
+    'SacrificeTablePanel.tsx deve renderizar <video> inline com controls e playsInline',
   );
   assert.ok(
     !sacrificePanelContent.includes('Reproduzir em Nova Aba') &&
-      !sacrificePanelContent.includes('target="_blank"'),
-    'SacrificeTablePanel.tsx não deve mais usar link target="_blank" ("Reproduzir em Nova Aba") para sub.media_path',
+      !sacrificePanelContent.includes('target="_blank"') &&
+      !sacrificePanelContent.includes('Expandir Vídeo'),
+    'SacrificeTablePanel.tsx não deve usar target="_blank" ("Reproduzir em Nova Aba") nem o botão "Expandir Vídeo"',
   );
 
   // 7. Auditoria de Segredos e .env.example

@@ -13,7 +13,6 @@ import {
   Loader2,
   Trash2,
   AlertTriangle,
-  Play,
   Download,
 } from 'lucide-react';
 import { buildDownloadUrl } from '@/lib/media-url';
@@ -336,35 +335,14 @@ export function SacrificeTablePanel({
                             )}
                           </div>
 
-                          {isVideo ? (
-                            <div className="grid grid-cols-2 gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setExpandedMediaUrl(sub.media_path)}
-                                className="w-full min-h-[40px] py-1.5 px-3 visceral-btn-secondary text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition"
-                              >
-                                <Play className="w-3.5 h-3.5 text-intention-arterial shrink-0" />
-                                <span>Expandir Vídeo</span>
-                              </button>
-                              <a
-                                href={buildDownloadUrl(sub.media_path)}
-                                download
-                                className="w-full min-h-[40px] py-1.5 px-3 visceral-btn-secondary text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition"
-                              >
-                                <Download className="w-3.5 h-3.5 text-intention-arterial shrink-0" />
-                                <span>Baixar Vídeo</span>
-                              </a>
-                            </div>
-                          ) : (
-                            <a
-                              href={buildDownloadUrl(sub.media_path)}
-                              download
-                              className="w-full min-h-[40px] py-1.5 px-3 visceral-btn-secondary text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition"
-                            >
-                              <Download className="w-3.5 h-3.5 text-intention-arterial shrink-0" />
-                              <span>Baixar Foto</span>
-                            </a>
-                          )}
+                          <a
+                            href={buildDownloadUrl(sub.media_path)}
+                            download
+                            className="w-full min-h-[40px] py-1.5 px-3 visceral-btn-secondary text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition"
+                          >
+                            <Download className="w-3.5 h-3.5 text-intention-arterial shrink-0" />
+                            <span>{isVideo ? 'Baixar Vídeo' : 'Baixar Foto'}</span>
+                          </a>
                         </div>
                       )}
 
@@ -642,57 +620,43 @@ export function SacrificeTablePanel({
         )}
       </div>
 
-      {/* Modal de Mídia Expandida */}
-      {expandedMediaUrl && (() => {
-        const isExpandedVideo = isVideoMedia(expandedMediaUrl);
-        return (
+      {/* Modal de Zoom de Imagem Expandida */}
+      {expandedMediaUrl && (
+        <div
+          onClick={() => setExpandedMediaUrl(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-void/90 backdrop-blur-md cursor-pointer animate-in fade-in duration-150"
+        >
           <div
-            onClick={() => setExpandedMediaUrl(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-void/90 backdrop-blur-md cursor-pointer animate-in fade-in duration-150"
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-2xl max-h-[90vh] overflow-hidden border-2 border-intention-crimson bg-void cursor-default"
           >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative max-w-2xl max-h-[90vh] overflow-hidden border-2 border-intention-crimson bg-void cursor-default"
-            >
-              {isExpandedVideo ? (
-                <video
-                  src={expandedMediaUrl}
-                  controls
-                  autoPlay
-                  playsInline
-                  preload="metadata"
-                  className="w-full h-full object-contain max-h-[calc(90vh-3.5rem)] bg-black"
-                />
-              ) : (
-                <img
-                  src={expandedMediaUrl}
-                  alt="Mídia Comprobatória"
-                  className="w-full h-full object-contain max-h-[calc(90vh-3.5rem)]"
-                />
-              )}
-              <div className="absolute top-2 right-2 flex items-center gap-2">
-                <a
-                  href={buildDownloadUrl(expandedMediaUrl)}
-                  download
-                  onClick={(e) => e.stopPropagation()}
-                  className="min-h-[36px] px-3 py-1.5 bg-void/95 hover:bg-charcoal text-bone-aged border border-intention-crimson text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition"
-                >
-                  <Download className="w-4 h-4 text-intention-arterial" />
-                  <span>{isExpandedVideo ? 'Baixar Vídeo' : 'Baixar Imagem'}</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setExpandedMediaUrl(null)}
-                  aria-label={isExpandedVideo ? 'Fechar vídeo' : 'Fechar imagem'}
-                  className="min-h-[36px] min-w-[36px] p-1.5 bg-void/95 hover:bg-charcoal text-bone-aged border border-intention-crimson flex items-center justify-center transition"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+            <img
+              src={expandedMediaUrl}
+              alt="Mídia Comprobatória"
+              className="w-full h-full object-contain max-h-[calc(90vh-3.5rem)]"
+            />
+            <div className="absolute top-2 right-2 flex items-center gap-2">
+              <a
+                href={buildDownloadUrl(expandedMediaUrl)}
+                download
+                onClick={(e) => e.stopPropagation()}
+                className="min-h-[36px] px-3 py-1.5 bg-void/95 hover:bg-charcoal text-bone-aged border border-intention-crimson text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition"
+              >
+                <Download className="w-4 h-4 text-intention-arterial" />
+                <span>Baixar Imagem</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setExpandedMediaUrl(null)}
+                aria-label="Fechar imagem"
+                className="min-h-[36px] min-w-[36px] p-1.5 bg-void/95 hover:bg-charcoal text-bone-aged border border-intention-crimson flex items-center justify-center transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
           </div>
-        );
-      })()}
+        </div>
+      )}
     </section>
   );
 }
